@@ -95,8 +95,12 @@ def hcp_checks(org, workspace, token, now):
         return "PASS", "Auto-apply is off for standard runs and run triggers."
 
     def drift():
-        if not result or result["attributes"].get("assessments-enabled") is not True:
-            raise Gap("Health assessments are disabled or unavailable; no drift verdict.")
+        if not result:
+            raise Gap("Workspace is unavailable; no drift verdict.")
+        # Organisation-wide enforcement can produce results with workspace opt-in false.
+        relationship = (result.get("relationships") or {}).get("current-assessment-result") or {}
+        if not relationship.get("data") and result["attributes"].get("assessments-enabled") is not True:
+            raise Gap("No health assessment result is linked; check eligibility and organisation Health settings.")
         wid = quote(result["id"], safe="")
         attrs = get_json(f"{base}/workspaces/{wid}/current-assessment-result", token)["data"]["attributes"]
         if not recent(attrs["created-at"], now, timedelta(days=2)):

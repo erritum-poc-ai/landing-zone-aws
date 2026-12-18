@@ -27,6 +27,16 @@ class PostureTests(unittest.TestCase):
         self.assertEqual([row.status for row in rows], ["PASS", "UNVERIFIED"])
         self.assertEqual(get.call_count, 1)
 
+    def test_hcp_uses_linked_assessment_even_when_workspace_opt_in_is_off(self):
+        workspace = {"data": {"id": "ws-example", "attributes": {"auto-apply": False,
+                     "auto-apply-run-trigger": False, "assessments-enabled": False},
+                     "relationships": {"current-assessment-result": {"data": {"id": "assessment"}}}}}
+        assessment = {"data": {"attributes": {"created-at": NOW.isoformat(), "succeeded": True, "drifted": False}}}
+        with patch.object(posture, "get_json", side_effect=[workspace, assessment]) as get:
+            rows = posture.hcp_checks("org", "core", "dummy", NOW)
+        self.assertEqual([row.status for row in rows], ["PASS", "PASS"])
+        self.assertTrue(get.call_args.args[0].endswith("/workspaces/ws-example/current-assessment-result"))
+
     def test_hcp_stale_fresh_and_drifted_assessments(self):
         workspace = {"data": {"id": "ws-example", "attributes": {"auto-apply": False,
                      "auto-apply-run-trigger": True, "assessments-enabled": True}}}
