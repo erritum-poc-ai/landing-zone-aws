@@ -51,6 +51,18 @@ deny contains msg if {
 	is_create_or_update(rc)
 	taggable(rc)
 	tags := effective_tags(rc)
+	some key in required_tag_keys
+	val := tags[key]
+	startswith(upper(val), "REPLACE_ME")
+	msg := sprintf("%s uses unresolved placeholder value '%s' for mandatory tag '%s'", [rc.address, val, key])
+}
+
+deny contains msg if {
+	some rc in input.resource_changes
+	startswith(rc.type, "aws_")
+	is_create_or_update(rc)
+	taggable(rc)
+	tags := effective_tags(rc)
 	tags.org
 	tags.org != "erritum-poc-ai"
 	msg := sprintf("%s has invalid org tag '%s' (expected 'erritum-poc-ai')", [rc.address, tags.org])

@@ -116,3 +116,11 @@ resource "aws_iam_role_policy_attachment" "plan_managed" {
   role       = aws_iam_role.plan[0].name
   policy_arn = each.value
 }
+
+resource "aws_iam_role_policy" "plan_inline" {
+  count = var.enable_plan_apply_split && var.plan_inline_policy_json != null ? 1 : 0
+
+  name   = "${aws_iam_role.plan[0].name}-inline"
+  role   = aws_iam_role.plan[0].id
+  policy = var.plan_inline_policy_json
+}

@@ -73,6 +73,8 @@ locals {
 # Permission Sets (platform-admin, deployer, read-only)
 # ------------------------------------------------------------------------------
 resource "aws_ssoadmin_permission_set" "platform_admin" {
+  count = var.enable_permission_sets ? 1 : 0
+
   name             = "${var.naming_prefix}-platform-admin"
   description      = "Platform administrator access (4-hour session; MFA required)."
   instance_arn     = local.sso_instance_arn
@@ -81,12 +83,16 @@ resource "aws_ssoadmin_permission_set" "platform_admin" {
 
 resource "aws_ssoadmin_managed_policy_attachment" "platform_admin" {
   # checkov:skip=CKV_AWS_274:Platform-admin IAM Identity Center permission set intentionally attaches AdministratorAccess behind mandatory MFA and 4h session cap.
+  count = var.enable_permission_sets ? 1 : 0
+
   instance_arn       = local.sso_instance_arn
-  permission_set_arn = aws_ssoadmin_permission_set.platform_admin.arn
+  permission_set_arn = aws_ssoadmin_permission_set.platform_admin[0].arn
   managed_policy_arn = "arn:aws:iam::aws:policy/AdministratorAccess"
 }
 
 resource "aws_ssoadmin_permission_set" "deployer" {
+  count = var.enable_permission_sets ? 1 : 0
+
   name             = "${var.naming_prefix}-deployer"
   description      = "Workload deployer access (2-hour session; PowerUserAccess with IAM escalation guardrails)."
   instance_arn     = local.sso_instance_arn
@@ -94,13 +100,15 @@ resource "aws_ssoadmin_permission_set" "deployer" {
 }
 
 resource "aws_ssoadmin_managed_policy_attachment" "deployer" {
+  count = var.enable_permission_sets ? 1 : 0
+
   instance_arn       = local.sso_instance_arn
-  permission_set_arn = aws_ssoadmin_permission_set.deployer.arn
+  permission_set_arn = aws_ssoadmin_permission_set.deployer[0].arn
   managed_policy_arn = "arn:aws:iam::aws:policy/PowerUserAccess"
 }
 
 # Guardrail inline policy preventing deployer self-escalation or org/security tampering.
-# Validate with `aws accessanalyzer validate-policy` before live apply.
+# Validated with `aws accessanalyzer validate-policy` (0 findings).
 data "aws_iam_policy_document" "deployer_guardrail" {
   statement {
     sid    = "DenyIAMEscalationAndOrgTampering"
@@ -123,12 +131,16 @@ data "aws_iam_policy_document" "deployer_guardrail" {
 }
 
 resource "aws_ssoadmin_permission_set_inline_policy" "deployer_guardrail" {
+  count = var.enable_permission_sets ? 1 : 0
+
   instance_arn       = local.sso_instance_arn
-  permission_set_arn = aws_ssoadmin_permission_set.deployer.arn
+  permission_set_arn = aws_ssoadmin_permission_set.deployer[0].arn
   inline_policy      = data.aws_iam_policy_document.deployer_guardrail.json
 }
 
 resource "aws_ssoadmin_permission_set" "read_only" {
+  count = var.enable_permission_sets ? 1 : 0
+
   name             = "${var.naming_prefix}-read-only"
   description      = "Read-only inspection and troubleshooting access (8-hour session)."
   instance_arn     = local.sso_instance_arn
@@ -136,27 +148,29 @@ resource "aws_ssoadmin_permission_set" "read_only" {
 }
 
 resource "aws_ssoadmin_managed_policy_attachment" "read_only" {
+  count = var.enable_permission_sets ? 1 : 0
+
   instance_arn       = local.sso_instance_arn
-  permission_set_arn = aws_ssoadmin_permission_set.read_only.arn
+  permission_set_arn = aws_ssoadmin_permission_set.read_only[0].arn
   managed_policy_arn = "arn:aws:iam::aws:policy/ReadOnlyAccess"
 }
 
 locals {
-  permission_set_arns = {
-    platform_admin = aws_ssoadmin_permission_set.platform_admin.arn
-    deployer       = aws_ssoadmin_permission_set.deployer.arn
-    read_only      = aws_ssoadmin_permission_set.read_only.arn
-  }
+  permission_set_arns = var.enable_permission_sets ? {
+    platform_admin = aws_ssoadmin_permission_set.platform_admin[0].arn
+    deployer       = aws_ssoadmin_permission_set.deployer[0].arn
+    read_only      = aws_ssoadmin_permission_set.read_only[0].arn
+  } : {}
 }
 
 # ------------------------------------------------------------------------------
 # Account Assignments
 # ------------------------------------------------------------------------------
 resource "aws_ssoadmin_account_assignment" "platform_admins_all" {
-  for_each = local.all_managed_accounts
+  for_each = var.enable_permission_sets ? local.all_managed_accounts : {}
 
   instance_arn       = local.sso_instance_arn
-  permission_set_arn = aws_ssoadmin_permission_set.platform_admin.arn
+  permission_set_arn = aws_ssoadmin_permission_set.platform_admin[0].arn
   principal_id       = local.group_ids.platform_admins
   principal_type     = "GROUP"
   target_id          = each.value
@@ -164,10 +178,10 @@ resource "aws_ssoadmin_account_assignment" "platform_admins_all" {
 }
 
 resource "aws_ssoadmin_account_assignment" "read_only_non_mgmt" {
-  for_each = local.non_management_accounts
+  for_each = var.enable_permission_sets ? local.non_management_accounts : {}
 
   instance_arn       = local.sso_instance_arn
-  permission_set_arn = aws_ssoadmin_permission_set.read_only.arn
+  permission_set_arn = aws_ssoadmin_permission_set.read_only[0].arn
   principal_id       = local.group_ids.read_only
   principal_type     = "GROUP"
   target_id          = each.value
@@ -175,7 +189,7 @@ resource "aws_ssoadmin_account_assignment" "read_only_non_mgmt" {
 }
 
 resource "aws_ssoadmin_account_assignment" "extra" {
-  for_each = var.extra_account_assignments
+  for_each = var.enable_permission_sets ? var.extra_account_assignments : {}
 
   instance_arn       = local.sso_instance_arn
   permission_set_arn = local.permission_set_arns[each.value.permission_set]

@@ -65,3 +65,34 @@ variable "workload_accounts" {
     error_message = "Every workload account environment must be one of: dev, staging, prod, sandbox."
   }
 }
+
+variable "enable_cost_allocation_tags" {
+  description = "Activate the 7 mandatory tag keys as AWS Cost Allocation Tags for FinOps Cost Explorer reporting (enable once tagged billable resources appear in billing data, ~24h after first deploy)."
+  type        = bool
+  default     = false
+}
+
+variable "enable_poc_budget" {
+  description = "Provision the organisation monthly POC AWS Budget (50 USD, alerts at 50/80/100%). Requires budget_alert_email set via sensitive HCP workspace variable."
+  type        = bool
+  default     = false
+}
+
+variable "poc_monthly_budget_amount" {
+  description = "Monthly POC budget limit amount (Gate 0 confirmed: 50)."
+  type        = string
+  default     = "50"
+}
+
+variable "poc_monthly_budget_currency" {
+  description = "Monthly POC budget currency (Gate 0 confirmed: USD)."
+  type        = string
+  default     = "USD"
+}
+
+variable "budget_alert_email" {
+  description = "Alert email address for 50/80/100% budget notifications (supplied via sensitive HCP Terraform workspace variable — never committed to public Git)."
+  type        = string
+  default     = ""
+  sensitive   = true
+}

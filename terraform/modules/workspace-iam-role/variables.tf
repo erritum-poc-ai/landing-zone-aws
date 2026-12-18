@@ -79,6 +79,12 @@ variable "plan_managed_policy_arns" {
   default     = ["arn:aws:iam::aws:policy/ReadOnlyAccess"]
 }
 
+variable "plan_inline_policy_json" {
+  description = "Optional inline IAM policy JSON for the plan role (e.g. scoped sts:AssumeRole for cross-account read-only plans)."
+  type        = string
+  default     = null
+}
+
 variable "permissions_boundary_arn" {
   description = "Optional IAM permissions boundary ARN capping maximum permissions of the workspace deploy role."
   type        = string
