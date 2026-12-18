@@ -64,6 +64,18 @@ variable "enable_networking_workspace" {
   default     = false
 }
 
+variable "notification_user_ids" {
+  description = "HCP Terraform user IDs (user-xxxx) that receive project run emails across the HCP organisation. Set in the bootstrap workspace, not in Git. An empty list disables these managed notifications."
+  type        = list(string)
+  default     = []
+  nullable    = false
+
+  validation {
+    condition     = alltrue([for id in var.notification_user_ids : can(regex("^user-[A-Za-z0-9]+$", id))])
+    error_message = "Each notification recipient must be an HCP Terraform user ID in the form user-xxxx, not an email address."
+  }
+}
+
 variable "vcs_oauth_token_id" {
   description = "Optional legacy HCP Terraform VCS OAuth token ID to attach repos during bootstrap (null = use GitHub App or attach via HCP Console)."
   type        = string
