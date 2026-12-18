@@ -45,7 +45,7 @@ data "aws_iam_policy_document" "baseline_guardrails" {
     resources = ["*"]
 
     condition {
-      test     = "StringLike"
+      test     = "ArnLike"
       variable = "aws:PrincipalArn"
       values   = ["arn:aws:iam::*:root"]
     }

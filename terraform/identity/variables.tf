@@ -5,9 +5,9 @@ variable "naming_prefix" {
 }
 
 variable "primary_region" {
-  description = "AWS region where IAM Identity Center is enabled."
+  description = "AWS region where the IAM Identity Center instance lives (us-east-1 when activated via AWS Settings advanced features; ap-southeast-2 for standard Sydney instances)."
   type        = string
-  default     = "ap-southeast-2"
+  default     = "us-east-1"
 }
 
 variable "hcp_organization" {

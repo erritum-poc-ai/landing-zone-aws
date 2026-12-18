@@ -12,16 +12,12 @@
 terraform {
   required_version = ">= 1.17.0, < 1.18.0"
 
-  # ONE-TIME LOCAL BACKEND — migrate to HCP Terraform immediately after first apply.
-  backend "local" {}
-
-  # Post-bootstrap remote state configuration (uncomment for `terraform init -migrate-state`):
-  # cloud {
-  #   organization = "erritum-poc-ai"
-  #   workspaces {
-  #     name = "erritum-lz-bootstrap"
-  #   }
-  # }
+  cloud {
+    organization = "erritum-poc-ai"
+    workspaces {
+      name = "erritum-lz-bootstrap"
+    }
+  }
 
   required_providers {
     aws = {
