@@ -49,6 +49,14 @@ run "safe_initial_deployment" {
   }
 
   assert {
+    condition = one([
+      for statement in jsondecode(aws_sns_topic_policy.alerts.policy).Statement : statement.Action
+      if statement.Sid == "DenyInsecureTransport"
+    ]) == "sns:Publish"
+    error_message = "SNS topic policies must use the supported Publish action for the TLS deny, not a service wildcard."
+  }
+
+  assert {
     condition     = aws_scheduler_schedule.daily.schedule_expression_timezone == "Australia/Sydney"
     error_message = "Daily schedule must follow Sydney local time."
   }
