@@ -150,22 +150,29 @@ def cspm_status(client):
     return "PASS", "Audit-account Foundational Security Best Practices standard is ready; not a findings audit."
 
 
-def aws_checks(args, now):
-    config = Config(connect_timeout=5, read_timeout=10, retries={"mode": "standard", "total_max_attempts": 2})
+CONFIG = Config(connect_timeout=5, read_timeout=10, retries={"mode": "standard", "total_max_attempts": 2})
+
+
+def aws_checks(args, now, session_for_scope=None):
     verified = {}
+
+    def local_session(scope):
+        profile = getattr(args, f"{scope}_profile")
+        if not profile:
+            raise Gap(f"Configure a read-only {scope} profile.")
+        return boto3.Session(profile_name=profile, region_name=args.region)
 
     def client(scope, service):
         if scope not in verified:
-            profile = getattr(args, f"{scope}_profile")
             account = getattr(args, f"{scope}_account")
-            if not profile or not account:
-                raise Gap(f"Configure a read-only {scope} profile and expected AWS account ID.")
-            session = boto3.Session(profile_name=profile, region_name=args.region)
-            sts = session.client("sts", config=config)
+            if not account:
+                raise Gap(f"Configure the expected AWS account ID for {scope}.")
+            session = (session_for_scope or local_session)(scope)
+            sts = session.client("sts", config=CONFIG)
             if sts.get_caller_identity()["Account"] != account:
-                raise Gap(f"The {scope} profile did not resolve to the expected account.")
+                raise Gap(f"The {scope} identity did not resolve to the expected account.")
             verified[scope] = session
-        return verified[scope].client(service, config=config)
+        return verified[scope].client(service, config=CONFIG)
 
     return [
         check("AWS organization CloudTrail", lambda: cloudtrail_status(client("management", "cloudtrail"), args.trail_arn, now)),
@@ -174,6 +181,21 @@ def aws_checks(args, now):
         check("AWS Security Hub CSPM", lambda: cspm_status(client("audit", "securityhub"))),
         Check("Off-platform Terraform state backup", "UNVERIFIED", "No independent backup freshness signal configured; state was not accessed."),
     ]
+
+
+def run_checks(args, token, now, session_for_scope=None):
+    results = [check("Terraform CI", lambda: static_ci(args.repo, now)),
+               *aws_checks(args, now, session_for_scope=session_for_scope)]
+    for workspace in args.workspace or [f"erritum-lz-{layer}" for layer in ("bootstrap", "org", "identity", "security")]:
+        results.extend(hcp_checks(args.hcp_org, workspace, token, now))
+    return results
+
+
+def report(results, now, region):
+    return "\n".join([
+        f"Daily read-only posture report | {now.isoformat()} | AWS Region: {region}",
+        *(f"{row.status:10} {row.name}: {row.detail}" for row in results),
+    ])
 
 
 def main():
@@ -199,13 +221,8 @@ def main():
             token = (Path(credential_dir) / "hcp-read-token").read_text(encoding="utf-8").strip()
         except OSError:
             pass  # Missing credential is reported per HCP check.
-    results = [check("Terraform CI", lambda: static_ci(args.repo, now)), *aws_checks(args, now)]
-    workspaces = args.workspace or [f"erritum-lz-{layer}" for layer in ("bootstrap", "org", "identity", "security")]
-    for workspace in workspaces:
-        results.extend(hcp_checks(args.hcp_org, workspace, token, now))
-    print(f"Daily read-only posture report | {now.isoformat()} | AWS Region: {args.region}")
-    for row in results:
-        print(f"{row.status:10} {row.name}: {row.detail}")
+    results = run_checks(args, token, now)
+    print(report(results, now, args.region))
     return 1 if any(row.status == "FAIL" for row in results) else 2 if any(row.status != "PASS" for row in results) else 0
 
 

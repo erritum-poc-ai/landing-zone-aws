@@ -1,0 +1,65 @@
+import contextlib
+from datetime import datetime, timedelta, timezone
+import io
+import json
+import unittest
+from unittest.mock import MagicMock, patch
+
+from scripts import posture_lambda as hosted
+from scripts.daily_posture import Check
+
+
+SCHEDULE_ARN = "arn:aws:scheduler:ap-southeast-2:123456789012:schedule/test/daily"
+NOW = datetime(2026, 12, 18, 12, tzinfo=timezone.utc)
+
+
+class HostedPostureTests(unittest.TestCase):
+    def test_only_a_fresh_scheduler_event_counts(self):
+        event = {"schedule_arn": SCHEDULE_ARN, "execution_id": "example", "scheduled_time": NOW.isoformat()}
+        self.assertTrue(hosted.scheduled_run(event, SCHEDULE_ARN, NOW))
+        self.assertFalse(hosted.scheduled_run({}, SCHEDULE_ARN, NOW))
+        self.assertFalse(hosted.scheduled_run(event, "wrong-schedule", NOW))
+        self.assertFalse(hosted.scheduled_run(event, SCHEDULE_ARN, NOW + timedelta(hours=2)))
+
+    def run_handler(self, rows, event):
+        clients = {name: MagicMock() for name in ("secretsmanager", "sns", "cloudwatch")}
+        clients["secretsmanager"].get_secret_value.return_value = {"SecretString": "not-a-real-token"}
+        env = {"POSTURE_CONFIG": json.dumps({"reader_roles": {}}), "AWS_REGION": "ap-southeast-2",
+               "POSTURE_SCHEDULE_ARN": SCHEDULE_ARN, "HCP_TOKEN_SECRET_ARN": "test-secret-arn",
+               "POSTURE_TOPIC_ARN": "test-topic-arn", "AWS_LAMBDA_FUNCTION_NAME": "test-posture"}
+        with patch.dict(hosted.os.environ, env), patch.object(hosted.boto3, "Session") as session, \
+                patch.object(hosted, "run_checks", return_value=rows) as checks, contextlib.redirect_stdout(io.StringIO()) as stdout:
+            session.return_value.client.side_effect = lambda name, **_: clients[name]
+            result = hosted.handler(event, None)
+            self.assertEqual(checks.call_args.args[1], "not-a-real-token")
+            self.assertNotIn("not-a-real-token", stdout.getvalue())
+        return result, clients
+
+    def test_manual_run_reports_finding_without_heartbeat(self):
+        result, clients = self.run_handler([Check("AWS trail", "FAIL", "Delivery failed")], {})
+        self.assertEqual(result["needs_attention"], 1)
+        self.assertFalse(result["scheduled"])
+        clients["sns"].publish.assert_called_once()
+        self.assertNotIn("not-a-real-token", str(clients["sns"].publish.call_args))
+        clients["cloudwatch"].put_metric_data.assert_not_called()
+
+    def test_scheduled_run_heartbeats_without_repeating_known_backup_gap(self):
+        event = {"schedule_arn": SCHEDULE_ARN, "execution_id": "example",
+                 "scheduled_time": datetime.now(timezone.utc).isoformat()}
+        result, clients = self.run_handler([Check("Off-platform Terraform state backup", "UNVERIFIED", "No backup")], event)
+        self.assertTrue(result["scheduled"])
+        self.assertEqual(result["needs_attention"], 0)
+        clients["sns"].publish.assert_not_called()
+        clients["cloudwatch"].put_metric_data.assert_called_once()
+
+    def test_unknown_cross_account_scope_does_not_use_audit_credentials(self):
+        session = MagicMock()
+        resolve = hosted.reader_sessions(session, "ap-southeast-2", {})
+        self.assertEqual(resolve("audit"), session)
+        with self.assertRaises(hosted.Gap):
+            resolve("management")
+        session.client.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -27,6 +27,8 @@ updates:
       - "/terraform/identity"
       - "/terraform/security"
       - "/terraform/networking"
+      - "/terraform/operations/posture"
+      - "/terraform/operations/posture-reader"
       - "/terraform/modules/account-vending"
       - "/terraform/modules/workspace-iam-role"
       - "/examples/app-repo-consumer"
