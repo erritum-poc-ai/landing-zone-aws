@@ -56,7 +56,7 @@ resource "aws_sns_topic_policy" "alerts" {
         Sid       = "DenyInsecureTransport"
         Effect    = "Deny"
         Principal = "*"
-        Action    = "sns:*"
+        Action    = "sns:Publish"
         Resource  = local.sns_arn
         Condition = { Bool = { "aws:SecureTransport" = "false" } }
       },
