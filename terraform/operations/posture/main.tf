@@ -42,6 +42,7 @@ resource "aws_lambda_function" "checker" {
   # checkov:skip=CKV_AWS_117:No private network dependencies; needs outbound HTTPS to HCP and GitHub without a NAT Gateway.
   # checkov:skip=CKV_AWS_272:Package is built from reviewed Terraform and Python sources and pinned to the archive hash. No AWS Signer pipeline in this POC.
   # checkov:skip=CKV_AWS_50:Low-volume batch reporter uses CloudWatch completion metrics, error alarms, and logs instead of X-Ray.
+  # checkov:skip=CKV_AWS_115:Reserved concurrency is opt-in; AWS cannot reserve capacity in accounts below its unreserved concurrency minimum. No public trigger.
   function_name                  = local.name
   description                    = "Report daily AWS and HCP Terraform posture without modifying either platform"
   filename                       = archive_file.checker.output_path
@@ -51,7 +52,7 @@ resource "aws_lambda_function" "checker" {
   role                           = aws_iam_role.checker.arn
   timeout                        = 540
   memory_size                    = 256
-  reserved_concurrent_executions = 1
+  reserved_concurrent_executions = var.lambda_reserved_concurrency
   kms_key_arn                    = aws_kms_key.alerts.arn
 
   dead_letter_config {

@@ -34,6 +34,16 @@ run "safe_initial_deployment" {
   }
 
   assert {
+    condition     = aws_lambda_function.checker.reserved_concurrent_executions == -1 || aws_lambda_function.checker.reserved_concurrent_executions == null
+    error_message = "The default must use unreserved concurrency to support low-quota accounts."
+  }
+
+  assert {
+    condition     = aws_kms_key.alerts.tags["workload"] == "erritum-lz-daily-posture"
+    error_message = "Use a unique workload tag for narrowly scoped KMS deployment permissions."
+  }
+
+  assert {
     condition     = aws_lambda_function.checker.environment[0].variables.HCP_TOKEN_SECRET_ARN == var.hcp_token_secret_arn
     error_message = "Pass only the secret reference to the function."
   }

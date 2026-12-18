@@ -1,6 +1,7 @@
 resource "aws_kms_key" "alerts" {
   description         = "Encrypt daily posture alerts, logs and Lambda environment"
   enable_key_rotation = true
+  tags                = { workload = local.name }
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [
