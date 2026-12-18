@@ -94,6 +94,8 @@ data "aws_iam_policy_document" "org_apply" {
       "organizations:DescribeAccount",
       "organizations:ListAccounts",
       "organizations:ListAccountsForParent",
+      "organizations:ListChildren",
+      "organizations:ListParents",
       "organizations:MoveAccount",
       "organizations:CreatePolicy",
       "organizations:UpdatePolicy",
