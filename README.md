@@ -48,10 +48,16 @@ flowchart TB
   WS_LZ -->|OIDC Dynamic Creds| MGMT
   WS_LZ -->|AssumeRole| LOG
   WS_LZ -->|AssumeRole| AUD
-  WS_APP -->|OIDC Dynamic Creds (1 role = 1 account)| ACC_DEV
-  WS_APP -->|OIDC Dynamic Creds (1 role = 1 account)| ACC_PRD
+  WS_APP -->|"OIDC Dynamic Creds (1 role = 1 account)"| ACC_DEV
+  WS_APP -->|"OIDC Dynamic Creds (1 role = 1 account)"| ACC_PRD
   MGMT -.->|SSM Parameter Store| WS_APP
 ```
+
+### AWS reference view
+
+![AWS landing zone architecture: GitHub runs static checks, HCP Terraform manages state and approved applies, and AWS separates management, log archive, and audit accounts. Future capabilities are marked as planned.](docs/assets/aws-landing-zone-architecture.svg)
+
+Service icons from the [AWS Architecture Icons library](https://aws.amazon.com/architecture/icons/).
 
 ## Map of Layers & Directories
 
