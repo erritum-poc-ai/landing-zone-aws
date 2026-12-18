@@ -86,6 +86,7 @@ flowchart TB
 - [App Repo Onboarding Guide (Developer-facing)](docs/onboarding-a-repo.md)
 - [Runbooks](docs/runbooks/):
   - [Bootstrap & State Migration](docs/runbooks/bootstrap.md)
+  - [HCP Terraform Run Notifications](docs/runbooks/hcp-run-notifications.md)
   - [State Break-Glass Procedure](docs/runbooks/state-break-glass.md)
   - [Onboarding a Repo (Platform Operator)](docs/runbooks/onboarding-a-repo.md)
   - [Incident Response & Blameless Postmortem Template](docs/runbooks/incident-and-postmortem.md)

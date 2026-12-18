@@ -386,19 +386,6 @@ resource "tfe_workspace_settings" "remote_state_sharing" {
   ]) : []
 }
 
-# Email alerts when a plan needs Confirm & Apply, a run errors, or an apply completes.
-# Created only when notification_user_ids is set (see variables.tf). Issue #11.
-resource "tfe_notification_configuration" "run_alerts" {
-  for_each = var.manage_hcp_workspaces && length(var.notification_user_ids) > 0 ? local.all_layers : {}
-
-  name             = "run-alerts-${each.key}"
-  enabled          = true
-  destination_type = "email"
-  workspace_id     = tfe_workspace.layers[each.key].id
-  email_user_ids   = var.notification_user_ids
-  triggers         = ["run:needs_attention", "run:errored", "run:completed"]
-}
-
 locals {
   layer_role_map = {
     bootstrap = {
