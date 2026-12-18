@@ -1,0 +1,77 @@
+mock_provider "aws" {
+  override_during = plan
+
+  mock_resource "aws_kms_key" {
+    defaults = { arn = "arn:aws:kms:ap-southeast-2:333333333333:key/01234567-0123-0123-0123-012345678901" }
+  }
+  mock_resource "aws_lambda_function" {
+    defaults = { arn = "arn:aws:lambda:ap-southeast-2:333333333333:function:erritum-lz-daily-posture" }
+  }
+  mock_resource "aws_scheduler_schedule_group" {
+    defaults = { arn = "arn:aws:scheduler:ap-southeast-2:333333333333:schedule-group/erritum-lz-daily-posture" }
+  }
+  mock_resource "aws_sqs_queue" {
+    defaults = { arn = "arn:aws:sqs:ap-southeast-2:333333333333:erritum-lz-daily-posture-dead-letters" }
+  }
+}
+
+variables {
+  audit_account_id = "333333333333"
+  reader_roles = {
+    management = "arn:aws:iam::111111111111:role/erritum-lz-daily-posture-management-reader"
+    archive    = "arn:aws:iam::222222222222:role/erritum-lz-daily-posture-archive-reader"
+  }
+  hcp_token_secret_arn  = "arn:aws:secretsmanager:ap-southeast-2:333333333333:secret:posture-token-example"
+  hcp_token_kms_key_arn = "arn:aws:kms:ap-southeast-2:333333333333:key/00000000-0000-0000-0000-000000000000"
+}
+
+run "safe_initial_deployment" {
+  command = plan
+
+  assert {
+    condition     = aws_scheduler_schedule.daily.state == "DISABLED" && !aws_cloudwatch_metric_alarm.missing_report.actions_enabled
+    error_message = "Initial deployment must not run the schedule or send missing-run alerts."
+  }
+
+  assert {
+    condition     = aws_lambda_function.checker.environment[0].variables.HCP_TOKEN_SECRET_ARN == var.hcp_token_secret_arn
+    error_message = "Pass only the secret reference to the function."
+  }
+
+  assert {
+    condition     = aws_scheduler_schedule.daily.schedule_expression_timezone == "Australia/Sydney"
+    error_message = "Daily schedule must follow Sydney local time."
+  }
+}
+
+run "aws_and_ci_only_never_grant_secrets_access" {
+  command = plan
+
+  variables {
+    hcp_token_secret_arn  = null
+    hcp_token_kms_key_arn = null
+  }
+
+  assert {
+    condition     = !contains(keys(aws_lambda_function.checker.environment[0].variables), "HCP_TOKEN_SECRET_ARN")
+    error_message = "No HCP secret reference should be set when AWS and CI checks only are enabled."
+  }
+
+  assert {
+    condition     = !strcontains(aws_iam_role_policy.checker.policy, "secretsmanager:")
+    error_message = "AWS and CI mode must not grant Secrets Manager permissions."
+  }
+}
+
+run "schedule_can_run_before_missing_run_email_is_enabled" {
+  command = plan
+
+  variables {
+    schedule_enabled = true
+  }
+
+  assert {
+    condition     = aws_scheduler_schedule.daily.state == "ENABLED" && !aws_cloudwatch_metric_alarm.missing_report.actions_enabled
+    error_message = "Require the first valid heartbeat before enabling missing-run emails."
+  }
+}
