@@ -49,6 +49,17 @@ variable "hcp_token_kms_key_arn" {
   }
 }
 
+variable "lambda_reserved_concurrency" {
+  description = "Optional reserved concurrency for accounts with quota headroom. Null uses the account's unreserved pool."
+  type        = number
+  default     = null
+
+  validation {
+    condition     = var.lambda_reserved_concurrency == null ? true : (var.lambda_reserved_concurrency >= 1 && floor(var.lambda_reserved_concurrency) == var.lambda_reserved_concurrency)
+    error_message = "Set a positive whole number or leave null to use unreserved concurrency."
+  }
+}
+
 variable "schedule_enabled" {
   description = "Enable daily invocation after a successful manual test and SNS subscription confirmation."
   type        = bool
