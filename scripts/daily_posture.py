@@ -116,6 +116,59 @@ def hcp_checks(org, workspace, token, now):
     return [check(f"{label} approval", approval), check(f"{label} drift", drift)]
 
 
+RUN_ALERT_NAME = "platform-run-alerts"  # Managed by terraform/bootstrap/notifications.tf.
+
+
+def hcp_alert_checks(org, workspaces, token, bootstrap_workspace):
+    """Check each workspace has the bootstrap-managed run alert, using read-only APIs only."""
+    base = "https://app.terraform.io/api/v2"
+    if not token:
+        return [Check(f"HCP {name} run alerts", "UNVERIFIED", "HCP read-only token not configured.")
+                for name in workspaces]
+    by_name = f"{base}/organizations/{quote(org, safe='')}/workspaces/"
+    reconciled = {}
+
+    def last_bootstrap_plan():
+        # The bootstrap plan discovers workspaces when it starts, so compare its creation time.
+        if "at" not in reconciled:
+            wid = quote(get_json(by_name + quote(bootstrap_workspace, safe=""), token)["data"]["id"], safe="")
+            runs = get_json(f"{base}/workspaces/{wid}/runs?filter%5Bstatus%5D=applied&page%5Bsize%5D=1", token)["data"]
+            if not runs:
+                raise Gap("No applied bootstrap run is visible; alert coverage is unknown.")
+            reconciled["at"] = datetime.fromisoformat(runs[0]["attributes"]["created-at"].replace("Z", "+00:00"))
+        return reconciled["at"]
+
+    def coverage(name):
+        workspace = get_json(by_name + quote(name, safe=""), token)["data"]
+        attrs = workspace["attributes"]
+        mode = attrs.get("execution-mode")
+        if mode == "local":
+            return "PASS", "Local execution; HCP run alerts are not supported."
+        if mode not in ("remote", "agent"):
+            raise Gap("Workspace execution mode was not reported.")
+        wid = quote(workspace["id"], safe="")
+        data = get_json(f"{base}/workspaces/{wid}/notification-configurations?page%5Bsize%5D=100", token)
+        if (data.get("links") or {}).get("next"):
+            raise Gap("Notification list was paginated unexpectedly.")
+        alerts = [item for item in data["data"] if item["attributes"].get("name") == RUN_ALERT_NAME]
+        if len(alerts) > 1:
+            return "FAIL", "Duplicate managed run alerts; review the workspace notifications."
+        if alerts:
+            if alerts[0]["attributes"].get("enabled") is not True:
+                return "FAIL", "Managed run alert is disabled; reconcile it through the bootstrap workspace."
+            return "PASS", "Managed run alert is configured and enabled."
+        # Without workspace admin access, HCP returns an empty list rather than an error.
+        if (attrs.get("permissions") or {}).get("can-update") is True:
+            return "FAIL", "No managed run alert; queue a reviewed bootstrap run."
+        created = datetime.fromisoformat(attrs["created-at"].replace("Z", "+00:00"))
+        if last_bootstrap_plan() <= created:
+            return "FAIL", ("Workspace was created after the last applied bootstrap run; "
+                            "queue a reviewed bootstrap run to add its alert.")
+        return "PASS", "Alerts are hidden from this read-only token; bootstrap was applied after workspace creation."
+
+    return [check(f"HCP {name} run alerts", lambda name=name: coverage(name)) for name in workspaces]
+
+
 def cloudtrail_status(client, trail, now):
     config = client.get_trail(Name=trail)["Trail"]
     status = client.get_trail_status(Name=trail)
@@ -190,8 +243,11 @@ def aws_checks(args, now, session_for_scope=None):
 def run_checks(args, token, now, session_for_scope=None):
     results = [check("Terraform CI", lambda: static_ci(args.repo, now)),
                *aws_checks(args, now, session_for_scope=session_for_scope)]
-    for workspace in args.workspace or [f"erritum-lz-{layer}" for layer in ("bootstrap", "org", "identity", "security")]:
+    workspaces = args.workspace or [f"erritum-lz-{layer}" for layer in ("bootstrap", "org", "identity", "security")]
+    for workspace in workspaces:
         results.extend(hcp_checks(args.hcp_org, workspace, token, now))
+    bootstrap = getattr(args, "bootstrap_workspace", None) or "erritum-lz-bootstrap"
+    results.extend(hcp_alert_checks(args.hcp_org, workspaces, token, bootstrap))
     return results
 
 
@@ -209,6 +265,8 @@ def main():
     parser.add_argument("--repo", default="erritum-poc-ai/landing-zone-aws")
     parser.add_argument("--hcp-org", default="erritum-poc-ai")
     parser.add_argument("--workspace", action="append", help="Expected HCP workspace; repeat to override the four core workspaces")
+    parser.add_argument("--bootstrap-workspace", default="erritum-lz-bootstrap",
+                        help="HCP workspace that manages run alerts")
     for scope in ("management", "archive", "audit"):
         parser.add_argument(f"--{scope}-account")
         parser.add_argument(f"--{scope}-profile")
