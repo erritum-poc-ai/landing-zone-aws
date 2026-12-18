@@ -1,0 +1,79 @@
+import unittest
+from datetime import datetime, timedelta, timezone
+from unittest.mock import MagicMock, patch
+from urllib.error import HTTPError
+
+from botocore.exceptions import ClientError
+
+from scripts import daily_posture as posture
+
+
+NOW = datetime(2026, 12, 18, 12, tzinfo=timezone.utc)
+
+
+class PostureTests(unittest.TestCase):
+    def test_api_denial_is_a_coverage_gap(self):
+        denied = ClientError({"Error": {"Code": "AccessDenied", "Message": "do not print"}}, "GetTrail")
+        operation = MagicMock(side_effect=denied)
+        result = posture.check("check", operation)
+        self.assertEqual(result.status, "UNVERIFIED")
+        self.assertNotIn("do not print", result.detail)
+
+    def test_hcp_without_assessment_is_not_clean(self):
+        workspace = {"data": {"id": "ws-example", "attributes": {"auto-apply": False,
+                     "auto-apply-run-trigger": False, "assessments-enabled": False}}}
+        with patch.object(posture, "get_json", return_value=workspace) as get:
+            rows = posture.hcp_checks("org", "core", "dummy", NOW)
+        self.assertEqual([row.status for row in rows], ["PASS", "UNVERIFIED"])
+        self.assertEqual(get.call_count, 1)
+
+    def test_hcp_stale_fresh_and_drifted_assessments(self):
+        workspace = {"data": {"id": "ws-example", "attributes": {"auto-apply": False,
+                     "auto-apply-run-trigger": True, "assessments-enabled": True}}}
+        for hours, drifted, expected in [(60, False, "UNVERIFIED"), (2, False, "PASS"), (2, True, "FAIL")]:
+            with self.subTest(hours=hours, drifted=drifted):
+                assessment = {"data": {"attributes": {"created-at": (NOW - timedelta(hours=hours)).isoformat(),
+                              "succeeded": True, "drifted": drifted}}}
+                with patch.object(posture, "get_json", side_effect=[workspace, assessment]):
+                    rows = posture.hcp_checks("org", "core", "dummy", NOW)
+                self.assertEqual([row.status for row in rows], ["FAIL", expected])
+
+    def test_hcp_http_404_is_not_reported_as_no_drift(self):
+        denied = HTTPError("https://app.terraform.io/", 404, "not found", None, None)
+        with patch.object(posture, "get_json", side_effect=denied):
+            rows = posture.hcp_checks("org", "core", "dummy", NOW)
+        self.assertEqual([row.status for row in rows], ["UNVERIFIED", "UNVERIFIED"])
+
+    def test_scheduled_run_must_be_recent_and_successful(self):
+        for hours, status, conclusion, expected in [
+            (1, "completed", "success", "PASS"), (31, "completed", "success", "FAIL"),
+            (1, "in_progress", None, "UNVERIFIED"), (1, "completed", "failure", "FAIL"),
+        ]:
+            with self.subTest(hours=hours, status=status, conclusion=conclusion):
+                data = {"workflow_runs": [{"id": 42, "created_at": (NOW - timedelta(hours=hours)).isoformat(),
+                                          "status": status, "conclusion": conclusion}]}
+                with patch.object(posture, "get_json", return_value=data):
+                    self.assertEqual(posture.static_ci("owner/repo", NOW)[0], expected)
+
+    def test_cloudtrail_reports_failed_delivery_and_unknown_freshness(self):
+        client = MagicMock()
+        client.get_trail.return_value = {"Trail": {"IsOrganizationTrail": True, "LogFileValidationEnabled": True}}
+        client.get_trail_status.return_value = {"IsLogging": True, "LatestDeliveryError": "S3 denied"}
+        self.assertEqual(posture.cloudtrail_status(client, "trail", NOW)[0], "FAIL")
+        client.get_trail_status.return_value = {"IsLogging": True, "LatestDeliveryTime": NOW - timedelta(hours=25)}
+        self.assertEqual(posture.check("trail", lambda: posture.cloudtrail_status(client, "trail", NOW)).status, "UNVERIFIED")
+        client.get_trail_status.return_value["LatestDeliveryTime"] = NOW - timedelta(hours=1)
+        self.assertEqual(posture.cloudtrail_status(client, "trail", NOW)[0], "PASS")
+
+    def test_aws_checks_refuse_unexpected_accounts(self):
+        args = MagicMock(region="ap-southeast-2", management_account="123456789012")
+        with patch.object(posture.boto3, "Session") as session:
+            client = session.return_value.client
+            client.return_value.get_caller_identity.return_value = {"Account": "210987654321"}
+            results = posture.aws_checks(args, NOW)
+        self.assertTrue(all(row.status == "UNVERIFIED" for row in results))
+        self.assertTrue(all(call.args == ("sts",) for call in client.call_args_list))
+
+
+if __name__ == "__main__":
+    unittest.main()
