@@ -64,6 +64,12 @@ variable "enable_networking_workspace" {
   default     = false
 }
 
+variable "notification_user_ids" {
+  description = "HCP Terraform user IDs (user-xxxx) that receive run notification emails. Supply via the HCP Terraform workspace variables, not committed to this public repo. Empty list = no notifications."
+  type        = list(string)
+  default     = []
+}
+
 variable "vcs_oauth_token_id" {
   description = "Optional legacy HCP Terraform VCS OAuth token ID to attach repos during bootstrap (null = use GitHub App or attach via HCP Console)."
   type        = string
