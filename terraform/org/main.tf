@@ -6,6 +6,7 @@ resource "aws_organizations_organization" "this" {
   feature_set = "ALL"
 
   enabled_policy_types = [
+    "RESOURCE_CONTROL_POLICY",
     "SERVICE_CONTROL_POLICY",
     "TAG_POLICY"
   ]
