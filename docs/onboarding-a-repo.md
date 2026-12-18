@@ -48,7 +48,7 @@ Once your PR merges:
 Copy [`examples/app-repo-consumer/`](../examples/app-repo-consumer/) into `infra/` in your application repository and update:
 
 1. **`infra/versions.tf`** — set your HCP Terraform `organization` and `workspaces { name = "<repo>-dev" }` (or workspace tags per environment).
-2. **`infra/providers.tf`** — keep `default_tags` populated with all **7 mandatory tags**:
+2. **`infra/providers.tf`** — keep `default_tags` populated with all **7 mandatory tags** (see full [IaC & FinOps Tagging Standard](tagging-standard.md)):
    - `org = "erritum-poc-ai"`
    - `repo = "<your-github-repo>"`
    - `owner = "<your-team-or-handle>"`

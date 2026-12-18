@@ -114,7 +114,20 @@ data "aws_iam_policy_document" "org_apply" {
       "organizations:ListAWSServiceAccessForOrganization",
       "account:EnableRegion",
       "account:DisableRegion",
-      "account:GetRegionOptStatus"
+      "account:GetRegionOptStatus",
+      "ce:ListCostAllocationTags",
+      "ce:UpdateCostAllocationTagsStatus",
+      "budgets:CreateBudget",
+      "budgets:DeleteBudget",
+      "budgets:DescribeBudget",
+      "budgets:DescribeBudgets",
+      "budgets:DescribeNotificationsForBudget",
+      "budgets:DescribeSubscribersForNotification",
+      "budgets:ModifyBudget",
+      "budgets:ViewBudget",
+      "budgets:TagResource",
+      "budgets:UntagResource",
+      "budgets:ListTagsForResource"
     ]
     resources = ["*"]
   }
@@ -180,6 +193,7 @@ data "aws_iam_policy_document" "identity_apply" {
 data "aws_iam_policy_document" "security_apply" {
   # checkov:skip=CKV_AWS_356:AWS Organizations security delegation, org CloudTrail, and GuardDuty/Security Hub admin APIs require Resource "*" per AWS spec.
   # checkov:skip=CKV_AWS_111:Dedicated security-layer apply role assumed strictly by erritum-lz-security OIDC apply phase; AssumeRole is scoped to named security roles.
+  # checkov:skip=CKV_AWS_109:iam:CreateServiceLinkedRole is constrained by iam:AWSServiceName to the 5 security baseline AWS services only.
   statement {
     sid    = "ManageOrgSecurityDelegationAndTrail"
     effect = "Allow"
@@ -188,8 +202,11 @@ data "aws_iam_policy_document" "security_apply" {
       "organizations:DeregisterDelegatedAdministrator",
       "organizations:ListDelegatedAdministrators",
       "organizations:EnableAWSServiceAccess",
+      "organizations:ListAWSServiceAccessForOrganization",
       "organizations:DescribeOrganization",
+      "organizations:DescribeAccount",
       "organizations:ListAccounts",
+      "organizations:ListRoots",
       "cloudtrail:CreateTrail",
       "cloudtrail:UpdateTrail",
       "cloudtrail:DeleteTrail",
@@ -203,6 +220,9 @@ data "aws_iam_policy_document" "security_apply" {
       "cloudtrail:AddTags",
       "cloudtrail:RemoveTags",
       "cloudtrail:ListTags",
+      "guardduty:CreateDetector",
+      "guardduty:ListDetectors",
+      "guardduty:GetDetector",
       "guardduty:EnableOrganizationAdminAccount",
       "guardduty:DisableOrganizationAdminAccount",
       "guardduty:ListOrganizationAdminAccounts",
@@ -211,13 +231,47 @@ data "aws_iam_policy_document" "security_apply" {
       "securityhub:ListOrganizationAdminAccounts",
       "inspector2:EnableDelegatedAdminAccount",
       "inspector2:DisableDelegatedAdminAccount",
-      "inspector2:ListDelegatedAdminAccounts"
+      "inspector2:ListDelegatedAdminAccounts",
+      "s3:GetAccountPublicAccessBlock",
+      "s3:PutAccountPublicAccessBlock",
+      "iam:GetRole"
     ]
     resources = ["*"]
   }
 
   statement {
+    sid       = "CreateSecurityServiceLinkedRolesOnly"
+    effect    = "Allow"
+    actions   = ["iam:CreateServiceLinkedRole"]
+    resources = ["*"]
+
+    condition {
+      test     = "StringEquals"
+      variable = "iam:AWSServiceName"
+      values = [
+        "cloudtrail.amazonaws.com",
+        "config.amazonaws.com",
+        "guardduty.amazonaws.com",
+        "inspector2.amazonaws.com",
+        "securityhub.amazonaws.com"
+      ]
+    }
+  }
+
+  statement {
     sid     = "AssumeScopedSecurityRolesInLogArchiveAndAudit"
+    effect  = "Allow"
+    actions = ["sts:AssumeRole"]
+    resources = [
+      "arn:aws:iam::*:role/${var.naming_prefix}-lz-security-execution",
+      "arn:aws:iam::*:role/OrganizationAccountAccessRole"
+    ]
+  }
+}
+
+data "aws_iam_policy_document" "security_plan_assume" {
+  statement {
+    sid     = "AssumeCrossAccountRolesForPlan"
     effect  = "Allow"
     actions = ["sts:AssumeRole"]
     resources = [
@@ -282,6 +336,7 @@ module "security_role" {
   existing_oidc_provider_arn = module.bootstrap_role.oidc_provider_arn
   hcp_hostname               = var.hcp_hostname
   enable_plan_apply_split    = true
+  plan_inline_policy_json    = data.aws_iam_policy_document.security_plan_assume.json
   apply_inline_policy_json   = data.aws_iam_policy_document.security_apply.json
 }
 
