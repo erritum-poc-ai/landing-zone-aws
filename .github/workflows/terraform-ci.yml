@@ -5,6 +5,10 @@ on:
     branches: ["main"]
   push:
     branches: ["main"]
+  schedule:
+    - cron: "17 8 * * *"
+      timezone: Australia/Sydney
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -69,6 +73,17 @@ jobs:
         run: |
           tflint --init --config="${{ github.workspace }}/.tflint.hcl"
           tflint --config="${{ github.workspace }}/.tflint.hcl" --chdir="${{ matrix.dir }}"
+
+  posture-reporter-tests:
+    name: Test read-only posture reporter
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r scripts/daily-posture-requirements.txt
+      - run: python -m unittest discover -s scripts/tests -v
 
   security-and-policy-checks:
     name: Checkov & OPA Policy Syntax

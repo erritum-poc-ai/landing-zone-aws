@@ -56,7 +56,7 @@ For each `<repo>-<env>` workspace:
    - `AWS_REGION = "ap-southeast-2"`
 4. Configure notifications to the platform alert channel and team channel (enter Slack webhook URLs directly in the HCP console — never in Git).
 5. Enable policy set attachment (the 5 mandatory platform policies).
-6. Enable Health Assessments (drift detection) if on HCP Standard+; otherwise add workspace to `.github/workflows/drift-check.yml`.
+6. Add the workspace to the [daily posture reporter](daily-posture.md) inventory and enable Health Assessments if supported. The report marks drift unverified if no recent assessment is available.
 7. Set team permissions (requires HCP Essentials+):
    - `platform-admins`: Admin
    - Repo owning team: Plan/Apply on their own workspaces only (state pull restricted to platform admins + owning team)

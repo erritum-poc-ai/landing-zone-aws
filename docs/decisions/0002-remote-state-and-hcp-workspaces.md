@@ -46,7 +46,7 @@ Verified against HashiCorp's official [HCP Terraform Subscription Plans](https:/
 | Concurrent remote runs | 1 | 3 | 10 | 200 | Adequate for POC; upgrade when multiple teams apply concurrently. |
 | Teams & Custom RBAC | Not available | Unlimited | Unlimited | Unlimited | **Upgrade to Essentials** before onboarding non-platform app teams who need workspace-scoped RBAC and state isolation. |
 | Policy sets (Sentinel / OPA) | 1 set, max 5 policies | — *(verify in org)* | Unlimited VCS sets | Unlimited | Our `policies/` suite is intentionally capped at **5 policies** to fit Free, AND mirrored via `conftest` in GitHub Actions CI for every tier. |
-| Health Assessments (scheduled drift detection) | Not available | Not available | Included | Included | Workspace variable `enable_hcp_drift_detection` defaults `false` until on Standard+; `.github/workflows/drift-check.yml` provides scheduled drift visibility on Free/Essentials. |
+| Health Assessments (scheduled drift detection) | Not available | Not available | Included | Included | Workspace variable `enable_hcp_drift_detection` defaults `false` until on Standard+; The [daily posture report](../runbooks/daily-posture.md) reports a coverage gap when no recent assessment is available; static CI does not detect live drift. |
 | Audit Logging | Not available | Not available | Not available | Included | Compensate on lower tiers via AWS CloudTrail (all AWS API calls logged immutably). |
 
 ### 6. Execution Boundary: Why `plan` and `apply` Run in HCP Terraform (Not GitHub Actions)
