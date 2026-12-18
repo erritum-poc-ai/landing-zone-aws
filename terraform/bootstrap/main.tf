@@ -362,11 +362,12 @@ resource "tfe_workspace" "layers" {
   assessments_enabled = var.enable_hcp_drift_detection
 
   dynamic "vcs_repo" {
-    for_each = var.vcs_oauth_token_id != null ? [1] : []
+    for_each = var.vcs_github_app_installation_id != null || var.vcs_oauth_token_id != null ? [1] : []
     content {
-      identifier     = var.github_repo_identifier
-      branch         = "main"
-      oauth_token_id = var.vcs_oauth_token_id
+      identifier                 = var.github_repo_identifier
+      branch                     = "main"
+      github_app_installation_id = var.vcs_github_app_installation_id
+      oauth_token_id             = var.vcs_oauth_token_id
     }
   }
 }

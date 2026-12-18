@@ -65,7 +65,13 @@ variable "enable_networking_workspace" {
 }
 
 variable "vcs_oauth_token_id" {
-  description = "Optional HCP Terraform VCS OAuth token / GitHub App installation ID to attach repos during bootstrap (null = attach via HCP Console)."
+  description = "Optional legacy HCP Terraform VCS OAuth token ID to attach repos during bootstrap (null = use GitHub App or attach via HCP Console)."
+  type        = string
+  default     = null
+}
+
+variable "vcs_github_app_installation_id" {
+  description = "Optional HCP Terraform GitHub App installation ID (ghain-...) for VCS-connected workspaces."
   type        = string
   default     = null
 }
