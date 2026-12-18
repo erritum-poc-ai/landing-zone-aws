@@ -21,19 +21,28 @@ class HostedPostureTests(unittest.TestCase):
         self.assertFalse(hosted.scheduled_run(event, "wrong-schedule", NOW))
         self.assertFalse(hosted.scheduled_run(event, SCHEDULE_ARN, NOW + timedelta(hours=2)))
 
-    def run_handler(self, rows, event):
+    def run_handler(self, rows, event, use_hcp_token=True):
         clients = {name: MagicMock() for name in ("secretsmanager", "sns", "cloudwatch")}
         clients["secretsmanager"].get_secret_value.return_value = {"SecretString": "not-a-real-token"}
         env = {"POSTURE_CONFIG": json.dumps({"reader_roles": {}}), "AWS_REGION": "ap-southeast-2",
-               "POSTURE_SCHEDULE_ARN": SCHEDULE_ARN, "HCP_TOKEN_SECRET_ARN": "test-secret-arn",
+               "POSTURE_SCHEDULE_ARN": SCHEDULE_ARN,
                "POSTURE_TOPIC_ARN": "test-topic-arn", "AWS_LAMBDA_FUNCTION_NAME": "test-posture"}
-        with patch.dict(hosted.os.environ, env), patch.object(hosted.boto3, "Session") as session, \
+        if use_hcp_token:
+            env["HCP_TOKEN_SECRET_ARN"] = "test-secret-arn"
+        with patch.dict(hosted.os.environ, env, clear=True), patch.object(hosted.boto3, "Session") as session, \
                 patch.object(hosted, "run_checks", return_value=rows) as checks, contextlib.redirect_stdout(io.StringIO()) as stdout:
             session.return_value.client.side_effect = lambda name, **_: clients[name]
             result = hosted.handler(event, None)
-            self.assertEqual(checks.call_args.args[1], "not-a-real-token")
+            self.assertEqual(checks.call_args.args[1], "not-a-real-token" if use_hcp_token else None)
             self.assertNotIn("not-a-real-token", stdout.getvalue())
         return result, clients
+
+    def test_no_hcp_token_is_an_intentional_gap_not_a_daily_email(self):
+        rows = [Check("HCP core approval", "UNVERIFIED", "HCP token not configured")]
+        result, clients = self.run_handler(rows, {}, use_hcp_token=False)
+        self.assertEqual(result["needs_attention"], 0)
+        clients["secretsmanager"].get_secret_value.assert_not_called()
+        clients["sns"].publish.assert_not_called()
 
     def test_manual_run_reports_finding_without_heartbeat(self):
         result, clients = self.run_handler([Check("AWS trail", "FAIL", "Delivery failed")], {})

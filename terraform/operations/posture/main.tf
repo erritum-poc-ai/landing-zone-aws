@@ -59,8 +59,7 @@ resource "aws_lambda_function" "checker" {
   }
 
   environment {
-    variables = {
-      HCP_TOKEN_SECRET_ARN = var.hcp_token_secret_arn
+    variables = merge({
       POSTURE_TOPIC_ARN    = local.sns_arn
       POSTURE_SCHEDULE_ARN = local.schedule_arn
       POSTURE_CONFIG = jsonencode({
@@ -73,16 +72,20 @@ resource "aws_lambda_function" "checker" {
         trail_arn          = local.trail_arn
         reader_roles       = var.reader_roles
       })
-    }
+    }, var.hcp_token_secret_arn == null ? {} : { HCP_TOKEN_SECRET_ARN = var.hcp_token_secret_arn })
   }
 
   lifecycle {
     precondition {
-      condition = (
+      condition     = length(toset([local.account, local.management_account, local.archive_account])) == 3
+      error_message = "Use distinct management, log archive, and audit accounts."
+    }
+    precondition {
+      condition = var.hcp_token_secret_arn == null ? var.hcp_token_kms_key_arn == null : (
         startswith(var.hcp_token_secret_arn, "arn:aws:secretsmanager:${local.region}:${local.account}:secret:") &&
-        length(toset([local.account, local.management_account, local.archive_account])) == 3
+        (var.hcp_token_kms_key_arn == null ? true : startswith(var.hcp_token_kms_key_arn, "arn:aws:kms:${local.region}:${local.account}:key/"))
       )
-      error_message = "Use a secret in the checker account and Region, and distinct management, log archive, and audit accounts."
+      error_message = "If using HCP checks, provide a secret and optional key in the checker account and Region; do not set a key without a secret."
     }
   }
 

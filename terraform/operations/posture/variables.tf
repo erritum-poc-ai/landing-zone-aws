@@ -28,11 +28,12 @@ variable "reader_roles" {
 }
 
 variable "hcp_token_secret_arn" {
-  description = "Full ARN of the same-account Secrets Manager secret holding a dedicated read-only HCP Terraform token as a raw SecretString. Set the value outside Terraform."
+  description = "Optional full ARN of a same-account Secrets Manager secret with a dedicated read-only HCP Terraform token. Leave null if scoped access is unavailable. Set the SecretString outside Terraform."
   type        = string
+  default     = null
 
   validation {
-    condition     = can(regex("^arn:aws:secretsmanager:[a-z0-9-]+:[0-9]{12}:secret:[A-Za-z0-9+=,.@_/-]+$", var.hcp_token_secret_arn))
+    condition     = var.hcp_token_secret_arn == null || can(regex("^arn:aws:secretsmanager:[a-z0-9-]+:[0-9]{12}:secret:[A-Za-z0-9+=,.@_/-]+$", var.hcp_token_secret_arn))
     error_message = "Provide the complete Secrets Manager secret ARN, not the token value or an ARN pattern."
   }
 }

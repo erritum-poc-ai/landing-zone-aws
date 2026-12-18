@@ -44,6 +44,25 @@ run "safe_initial_deployment" {
   }
 }
 
+run "aws_and_ci_only_never_grant_secrets_access" {
+  command = plan
+
+  variables {
+    hcp_token_secret_arn  = null
+    hcp_token_kms_key_arn = null
+  }
+
+  assert {
+    condition     = !contains(keys(aws_lambda_function.checker.environment[0].variables), "HCP_TOKEN_SECRET_ARN")
+    error_message = "No HCP secret reference should be set when AWS and CI checks only are enabled."
+  }
+
+  assert {
+    condition     = !strcontains(aws_iam_role_policy.checker.policy, "secretsmanager:")
+    error_message = "AWS and CI mode must not grant Secrets Manager permissions."
+  }
+}
+
 run "schedule_can_run_before_missing_run_email_is_enabled" {
   command = plan
 

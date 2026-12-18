@@ -43,18 +43,22 @@ def handler(event, context):
     now = datetime.now(timezone.utc)
     args = SimpleNamespace(**json.loads(os.environ["POSTURE_CONFIG"]), region=os.environ["AWS_REGION"])
     session = boto3.Session(region_name=args.region)
-    try:
-        data = session.client("secretsmanager", config=CONFIG).get_secret_value(SecretId=os.environ["HCP_TOKEN_SECRET_ARN"])
-        token = data.get("SecretString", "").strip()
-    except (ClientError, BotoCoreError):
-        token = None  # Reporter marks HCP unverified; never log secret payloads or exceptions here.
+    secret_arn = os.environ.get("HCP_TOKEN_SECRET_ARN")
+    token = None
+    if secret_arn:
+        try:
+            data = session.client("secretsmanager", config=CONFIG).get_secret_value(SecretId=secret_arn)
+            token = data.get("SecretString", "").strip()
+        except (ClientError, BotoCoreError):
+            pass  # Report HCP as unverified without logging secret payloads or exceptions.
 
     results = run_checks(args, token, now, reader_sessions(session, args.region, args.reader_roles))
     summary = report(results, now, args.region)
     print(summary)
-    # A known outstanding backup is documented in every report without sending the same email daily.
-    actionable = [r for r in results if r.status == "FAIL" or
-                  (r.status == "UNVERIFIED" and r.name != "Off-platform Terraform state backup")]
+    # Document intentional gaps in every report without sending the same email daily.
+    actionable = [r for r in results if r.status == "FAIL" or (r.status == "UNVERIFIED" and
+                  r.name != "Off-platform Terraform state backup" and
+                  (secret_arn or not r.name.startswith("HCP ")))]
     if actionable:
         session.client("sns", config=CONFIG).publish(
             TopicArn=os.environ["POSTURE_TOPIC_ARN"], Subject="Landing zone daily posture needs attention",

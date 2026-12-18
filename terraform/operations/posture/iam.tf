@@ -43,12 +43,6 @@ resource "aws_iam_role_policy" "checker" {
         Resource = "arn:aws:guardduty:${local.region}:${local.account}:detector/*"
       },
       {
-        Sid      = "GetReadOnlyHCPToken"
-        Effect   = "Allow"
-        Action   = "secretsmanager:GetSecretValue"
-        Resource = var.hcp_token_secret_arn
-      },
-      {
         Sid      = "RecordFailedInvocation"
         Effect   = "Allow"
         Action   = "sqs:SendMessage"
@@ -77,7 +71,12 @@ resource "aws_iam_role_policy" "checker" {
         Resource  = "*"
         Condition = { StringEquals = { "cloudwatch:namespace" = "LandingZone/Posture", "aws:RequestedRegion" = local.region } }
       }
-      ], var.hcp_token_kms_key_arn == null ? [] : [{
+      ], var.hcp_token_secret_arn == null ? [] : [{
+        Sid      = "GetReadOnlyHCPToken"
+        Effect   = "Allow"
+        Action   = "secretsmanager:GetSecretValue"
+        Resource = var.hcp_token_secret_arn
+        }], var.hcp_token_secret_arn == null || var.hcp_token_kms_key_arn == null ? [] : [{
         Sid      = "DecryptHCPTokenOnlyThroughSecretsManager"
         Effect   = "Allow"
         Action   = "kms:Decrypt"
