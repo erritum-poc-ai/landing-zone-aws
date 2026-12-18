@@ -1,0 +1,47 @@
+# Automated weekly dependency updates via GitHub Dependabot (ADR 0006, Issue #8).
+# All PRs run full GitHub Actions CI + HCP Terraform read-only speculative plans.
+# Terraform applies are NEVER auto-triggered — platform team reviews & confirms in HCP.
+
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Australia/Sydney"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(ci)"
+    reviewers:
+      - "erritum-poc-ai/platform"
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+
+  - package-ecosystem: "terraform"
+    directories:
+      - "/terraform/bootstrap"
+      - "/terraform/org"
+      - "/terraform/identity"
+      - "/terraform/security"
+      - "/terraform/networking"
+      - "/terraform/modules/account-vending"
+      - "/terraform/modules/workspace-iam-role"
+      - "/examples/app-repo-consumer"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Australia/Sydney"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(terraform)"
+    reviewers:
+      - "erritum-poc-ai/platform"
+    groups:
+      terraform-providers:
+        patterns:
+          - "*"
