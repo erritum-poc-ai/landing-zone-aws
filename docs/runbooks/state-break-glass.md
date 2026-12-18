@@ -51,3 +51,15 @@ HCP Terraform retains immutable **state version history**.
    - Document exact commands and rationale in a GitHub Issue.
    - Obtain explicit **second reviewer** approval from `@erritum-poc-ai/platform`.
    - Lock the workspace, record the pre-change HCP state version ID, execute the command, run `terraform plan` to confirm zero unintended diffs, and unlock.
+
+---
+
+## Scenario D: HCP Terraform Lockout / Off-Platform DR Recovery to S3
+
+If HCP Terraform is inaccessible (account lockout, org suspension, or planned offboarding):
+
+1. **First attempt normal HCP recovery:** Use the HCP Terraform MFA recovery codes stored in your password manager (or have a second Org Owner restore access).
+2. **If off-platform recovery is required:**
+   - Retrieve the latest encrypted `.tfstate` snapshot for each workspace from the dedicated DR state-backup S3 bucket in `ap-southeast-2` (platform-admin IAM access only).
+   - Never run `terraform apply` against both HCP Terraform and S3 concurrently (prevents split-brain).
+   - Replace the `cloud {}` block in each layer's `versions.tf` with `backend "s3" {}` (with `encrypt = true`, `kms_key_id`, `use_lockfile = true`, and per-layer key paths), run `terraform init` + `terraform state push` (incrementing `serial` if needed), and run a read-only `terraform plan` to confirm zero unexpected diffs before resuming applies.

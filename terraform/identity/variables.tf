@@ -34,6 +34,12 @@ variable "cost_centre" {
   default     = "platform-poc"
 }
 
+variable "enable_permission_sets" {
+  description = "Provision classic IAM Identity Center Permission Sets and Account Assignments. Set false if the instance still uses AWS Builder ID + Account Access Manager (after activating advanced AWS features)."
+  type        = bool
+  default     = true
+}
+
 variable "create_identity_store_groups" {
   description = "Create baseline groups in the built-in IAM Identity Center directory (set false if synced via SCIM from an external IdP later)."
   type        = bool

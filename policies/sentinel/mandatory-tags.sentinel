@@ -36,6 +36,8 @@ for aws_resources as address, rc {
     for required_tags as k {
       if k not in keys(tags) or tags[k] is null or tags[k] == "" {
         append(violations, address + " missing mandatory tag: " + k)
+      } else if strings.has_prefix(strings.to_upper(string(tags[k])), "REPLACE_ME") {
+        append(violations, address + " has unresolved placeholder for mandatory tag " + k + ": " + string(tags[k]))
       }
     }
     if "org" in keys(tags) and tags["org"] != "erritum-poc-ai" {

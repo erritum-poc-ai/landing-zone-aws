@@ -36,6 +36,15 @@ data "aws_iam_policy_document" "baseline_guardrails" {
       "s3:PutAccountPublicAccessBlock"
     ]
     resources = ["*"]
+
+    condition {
+      test     = "ArnNotLike"
+      variable = "aws:PrincipalArn"
+      values = [
+        "arn:aws:iam::*:role/OrganizationAccountAccessRole",
+        "arn:aws:iam::*:role/${var.naming_prefix}-lz-security-execution"
+      ]
+    }
   }
 
   statement {

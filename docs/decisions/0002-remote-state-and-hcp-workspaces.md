@@ -29,11 +29,12 @@ Terraform state contains sensitive resource attributes and is a critical concurr
 - **Within `landing-zone-aws`:** A downstream layer (e.g., `identity`, `security`) may read specific allow-listed outputs from `erritum-lz-org` via **explicit named-workspace sharing** (`remote_state_consumer_ids`).
 - **For application repos:** App repos **must NOT** read landing-zone state directly. `terraform/org/` publishes app-consumable values (account ID, deploy role ARN, environment metadata, future Phase 2 shared VPC/subnet IDs) to **AWS SSM Parameter Store** (mirrored in `registry/repos.yaml`), and app repos read them via `data "aws_ssm_parameter"` at plan time.
 
-### 4. State Hygiene Rules
+### 4. State Hygiene & Off-Platform DR Backup
 - Never edit state by hand outside a documented runbook procedure.
 - Any `terraform state mv` or `terraform state rm` requires a **second reviewer** from `@erritum-poc-ai/platform`.
 - Corrupted or stuck locks follow [`docs/runbooks/state-break-glass.md`](../runbooks/state-break-glass.md).
 - Drift detection is enabled on every workspace (subject to HCP tier — see verified plan gates below).
+- **Off-Platform S3 State Backup (DR — Phase 2 design):** To mitigate HCP Terraform account lockout or future backend migration risk, HCP Terraform remains the **single active source of truth** (never dual-write), while a scheduled read-only AWS job (EventBridge Scheduler → Lambda using a read-only HCP state token stored in AWS Secrets Manager) exports encrypted snapshots of each workspace's current state version to a dedicated, KMS-encrypted, versioned, Public-Access-Blocked S3 bucket in **`ap-southeast-2`** with short lifecycle retention (30–90 days) and platform-admin-only IAM read access. Prevention at the source: store HCP MFA recovery codes in the password manager and add a second Org Owner when a second platform engineer joins.
 
 ### 5. Verified HCP Terraform Plan Limits (Checked Dec 2026)
 Verified against HashiCorp's official [HCP Terraform Subscription Plans](https://developer.hashicorp.com/terraform/cloud-docs/overview):

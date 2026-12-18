@@ -81,6 +81,7 @@ flowchart TB
 
 - [Gate 0 Inputs & Prerequisites](docs/inputs-and-prerequisites.md)
 - [Landing Zone Architecture Design Doc](docs/architecture.md)
+- [IaC & FinOps Tagging Standard](docs/tagging-standard.md)
 - [Architecture Decision Records (ADRs) & AWS-vs-Google Conflict Log](docs/decisions/README.md)
 - [App Repo Onboarding Guide (Developer-facing)](docs/onboarding-a-repo.md)
 - [Runbooks](docs/runbooks/):
