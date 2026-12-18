@@ -35,7 +35,29 @@ class HostedPostureTests(unittest.TestCase):
             result = hosted.handler(event, None)
             self.assertEqual(checks.call_args.args[1], "not-a-real-token" if use_hcp_token else None)
             self.assertNotIn("not-a-real-token", stdout.getvalue())
+            self.stdout = stdout.getvalue()
         return result, clients
+
+    def test_unsubstituted_scheduler_keywords_warn_without_heartbeat(self):
+        # The live failure: jsonencode() escaped the keywords, so Scheduler passed them through verbatim.
+        event = {"schedule_arn": "<aws.scheduler.schedule-arn>", "execution_id": "<aws.scheduler.execution-id>",
+                 "scheduled_time": "<aws.scheduler.scheduled-time>"}
+        result, clients = self.run_handler([], event)
+        self.assertFalse(result["scheduled"])
+        clients["cloudwatch"].put_metric_data.assert_not_called()
+        self.assertIn("Scheduler event not recognised", self.stdout)
+        _, _ = self.run_handler([], {})
+        self.assertNotIn("Scheduler event not recognised", self.stdout)
+
+    def test_scheduler_input_uses_literal_context_keywords(self):
+        path = hosted.os.path.join(hosted.os.path.dirname(__file__), "..", "..", "terraform", "operations", "posture", "main.tf")
+        with open(path, encoding="utf-8") as source:
+            text = source.read()
+        line = next(row for row in text.splitlines() if row.strip().startswith("input ="))
+        payload = json.loads(json.loads(line.split("=", 1)[1].strip()))
+        self.assertEqual(payload, {"execution_id": "<aws.scheduler.execution-id>",
+                                   "schedule_arn": "<aws.scheduler.schedule-arn>",
+                                   "scheduled_time": "<aws.scheduler.scheduled-time>"})
 
     def test_no_hcp_token_is_an_intentional_gap_not_a_daily_email(self):
         rows = [Check("HCP core approval", "UNVERIFIED", "HCP token not configured")]

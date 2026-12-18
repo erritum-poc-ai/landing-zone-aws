@@ -118,11 +118,9 @@ resource "aws_scheduler_schedule" "daily" {
   target {
     arn      = aws_lambda_function.checker.arn
     role_arn = aws_iam_role.scheduler.arn
-    input = jsonencode({
-      schedule_arn   = "<aws.scheduler.schedule-arn>"
-      scheduled_time = "<aws.scheduler.scheduled-time>"
-      execution_id   = "<aws.scheduler.execution-id>"
-    })
+    # Literal JSON: jsonencode() escapes < and > as \u003c and \u003e, and Scheduler only
+    # substitutes literal <aws.scheduler.*> keywords. Key order matches what AWS returns.
+    input = "{\"execution_id\":\"<aws.scheduler.execution-id>\",\"schedule_arn\":\"<aws.scheduler.schedule-arn>\",\"scheduled_time\":\"<aws.scheduler.scheduled-time>\"}"
 
     dead_letter_config {
       arn = aws_sqs_queue.dead_letters.arn
