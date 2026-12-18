@@ -65,7 +65,7 @@ variable "enable_networking_workspace" {
 }
 
 variable "notification_user_ids" {
-  description = "HCP Terraform user IDs (user-xxxx) that receive project run emails across the HCP organisation. Set in the bootstrap workspace, not in Git. An empty list disables these managed notifications."
+  description = "HCP Terraform user IDs (user-xxxx) that receive workspace run emails across the HCP organisation. Set in the bootstrap workspace, not in Git. An empty list disables these managed notifications."
   type        = list(string)
   default     = []
   nullable    = false
