@@ -14,9 +14,9 @@ jobs:
     name: Validate registry/repos.yaml & catalogue.md
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
@@ -27,10 +27,10 @@ jobs:
     name: Verify module docs with terraform-docs
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Render module docs check
-        uses: terraform-docs/gh-actions@v1.3.0
+        uses: terraform-docs/gh-actions@v1.4.1
         with:
           working-dir: terraform/modules/account-vending,terraform/modules/workspace-iam-role
           output-file: README.md
