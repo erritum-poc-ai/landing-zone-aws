@@ -10,6 +10,14 @@ Five core platform policies are implemented in **both OPA (`.rego`) and Sentinel
 | 4 | `allowed_regions` / `allowed-regions` | Restricts AWS provider/resource regions strictly to `ap-southeast-2` and `ap-southeast-4` (Australia residency). |
 | 5 | `no_static_keys` / `no-static-keys` | Blocks creation of `aws_iam_access_key` and `aws_iam_user` (enforces OIDC + IAM Identity Center). |
 
+## Policy Scoping Guidance (Organisation vs. Project vs. Workspace)
+
+| Scope | What Belongs Here | Recommended Policies | Notes |
+| --- | --- | --- | --- |
+| **Organisation-wide** *(all workspaces)* | Universal, non-negotiable security & tagging rules across every repo and cloud | `mandatory-tags` (`hard`), `no-static-keys` (`hard`), `no-public-s3` (`hard`), `no-unrestricted-ingress` (`soft`) | Inherited automatically by every new workspace. Rules filter `aws_*` resources so future `azurerm_*` workspaces are unaffected until Azure rules are added. |
+| **Project-level** *(selected projects)* | Cloud-specific residency rules, or environment-tier rules (`prod` vs `sandbox`, platform vs app) | `allowed-regions` (`ap-southeast-2`, `ap-southeast-4` on AWS workload projects); future `prod` encryption/deletion-protection or `sandbox` instance-size caps | Accounts activated via AWS Settings advanced features host IAM Identity Center in `us-east-1`; keep `allowed-regions` scoped to regional resources / AWS app projects so `erritum-lz-identity` is never blocked. |
+| **Workspace-level** *(exceptions only)* | Temporary canary testing of a new policy in `advisory` mode on a single `dev` workspace | None permanently | Per-workspace attachments do not scale and are easy to miss during repo onboarding. |
+
 ## HCP Terraform Plan Compatibility
 
 - **HCP Terraform Free tier** supports **1 policy set of up to 5 policies** — this suite is intentionally scoped to **exactly 5 policies**.

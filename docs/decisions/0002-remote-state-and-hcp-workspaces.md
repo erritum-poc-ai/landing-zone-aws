@@ -48,8 +48,17 @@ Verified against HashiCorp's official [HCP Terraform Subscription Plans](https:/
 | Health Assessments (scheduled drift detection) | Not available | Not available | Included | Included | Workspace variable `enable_hcp_drift_detection` defaults `false` until on Standard+; `.github/workflows/drift-check.yml` provides scheduled drift visibility on Free/Essentials. |
 | Audit Logging | Not available | Not available | Not available | Included | Compensate on lower tiers via AWS CloudTrail (all AWS API calls logged immutably). |
 
+### 6. Execution Boundary: Why `plan` and `apply` Run in HCP Terraform (Not GitHub Actions)
+- **GitHub Actions owns credential-free code checks only:** `terraform fmt`, `terraform validate`, `tflint`, `checkov`, OPA Rego syntax checks, `forbid-tfstate`, and `registry/catalogue.md` verification. GitHub Actions holds **zero AWS credentials** and **zero HCP API tokens** — critical especially because `landing-zone-aws` is a public repository.
+- **HCP Terraform (VCS-driven) owns both remote state AND `plan`/`apply` execution:**
+  1. **Native Plan vs. Apply identity separation:** Speculative PR plans receive an OIDC token with `run_phase:plan` (assuming only the read-only `*-plan` IAM role); write roles (`*-apply`, `run_phase:apply`) can only be assumed after merge to `main` and manual **Confirm & Apply** (`auto_apply = false` on platform layers).
+  2. **Serialised run queue, automatic locking & policy gates:** Concurrent merges cannot collide; Sentinel/OPA policy sets evaluate deterministically between `plan` and `apply`; run logs and state versions live in one audited control plane.
+  3. **Zero apply-pipeline boilerplate in application repos:** Every onboarded app repo inherits the exact same PR speculative plan → merge → apply workflow via its `cloud {}` block instead of maintaining custom GitHub Actions apply workflows.
+- **When GitHub Actions triggers runs instead:** Only if an application pipeline genuinely needs tightly coupled build/migration steps around Terraform — and even then, GitHub Actions should trigger a remote run inside HCP Terraform rather than holding AWS credentials on a GitHub runner. (For a future `landing-zone-azure` repo that opts out of HCP Terraform, per [ADR 0005](0005-future-multi-cloud-seams.md), GitHub Actions + Azure Storage remote state is an accepted non-HCP pattern.)
+
 ## Alternatives Considered
 
+- **Running `terraform plan` / `terraform apply` directly in GitHub Actions (rejected while using HCP Terraform):** Duplicates run queueing, requires managing AWS OIDC trust and plan-artifact handling in every repo's CI YAML, increases credential/workflow attack surface (particularly on public repos), and loses native Sentinel/OPA pre-apply gates and `run_phase:plan` vs `run_phase:apply` OIDC claim separation.
 - **S3 + DynamoDB remote state per repo (rejected for AWS):** Requires bootstrapping a state bucket/lock table in every vended account before the first app run and lacks native VCS speculative-plan PR integration.
 - **Single shared workspace per repo with `terraform workspace select` (rejected):** Shares credentials, variables, and blast radius across `dev` and `prod` environments; harder to enforce strict per-env OIDC role isolation.
 

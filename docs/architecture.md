@@ -78,6 +78,8 @@ Root (r-xxxx)
 
 **Global remote state sharing is OFF** across the entire HCP Terraform organisation. App repos are decoupled from landing-zone Terraform state by reading published SSM Parameter Store paths (mirrored in `registry/repos.yaml`).
 
+**CI vs. Execution split ([ADR 0002](decisions/0002-remote-state-and-hcp-workspaces.md#6-execution-boundary-why-plan-and-apply-run-in-hcp-terraform-not-github-actions)):** GitHub Actions runs **credential-free PR checks only** (`fmt`, `validate`, `tflint`, `checkov`, OPA syntax, `no-tfstate`, registry check). **HCP Terraform** owns both remote state and all `terraform plan` / `terraform apply` runs via keyless AWS OIDC (`run_phase:plan` read-only on PRs; `run_phase:apply` after merge + confirmation).
+
 ---
 
 ## 5. Security & Guardrail Model (Defence in Depth)
