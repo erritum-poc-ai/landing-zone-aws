@@ -64,6 +64,8 @@ jobs:
           tflint_version: v0.66.0
 
       - name: Run TFLint
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           tflint --init --config="${{ github.workspace }}/.tflint.hcl"
           tflint --config="${{ github.workspace }}/.tflint.hcl" --chdir="${{ matrix.dir }}"
