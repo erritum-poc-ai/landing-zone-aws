@@ -11,10 +11,10 @@ Unattended version pins in `.github/workflows/*.yml` and Terraform provider cons
 
 ## Decision
 
-Enable **GitHub Dependabot** via [`.github/dependabot.yml`](../../.github/dependabot.yml) with **weekly grouped pull requests** (Mondays, 09:00 `Australia/Sydney`):
+Enable **GitHub Dependabot** via [`.github/dependabot.yml`](../../.github/dependabot.yml) with **daily grouped version-update checks** at 09:00 `Australia/Sydney`, including weekends. A cron schedule is used because Dependabot's `daily` interval runs only on weekdays.
 
-1. **`github-actions` ecosystem (`/`):** Groups all workflow action updates into a single weekly PR reviewed by `@erritum-poc-ai/platform`.
-2. **`terraform` ecosystem (all 8 Terraform directories):** Covers every platform layer, reusable module, and `examples/app-repo-consumer/`, grouped into a single weekly provider-update PR while respecting upper-bounded version constraints (`< 7.0.0` for `hashicorp/aws`, `< 0.85.0` for `hashicorp/tfe`).
+1. **`github-actions` ecosystem (`/`):** Groups workflow action version updates into PRs reviewed by `@erritum-poc-ai/platform`.
+2. **`terraform` ecosystem (all 8 Terraform directories):** Covers every platform layer, reusable module, and `examples/app-repo-consumer/`, grouping provider version updates while respecting upper-bounded version constraints (`< 7.0.0` for `hashicorp/aws`, `< 0.85.0` for `hashicorp/tfe`).
 3. **Safety guardrails:**
    - Every Dependabot PR must pass all `protect-main` checks (`terraform fmt`, `validate`, `tflint`, `checkov`, OPA, `no-tfstate`, registry check) plus HCP Terraform's read-only speculative plan (`*-plan` role).
    - **Never auto-apply Terraform:** Platform workspaces keep `auto_apply = false` so every infrastructure apply requires explicit human **Confirm & Apply** in HCP Terraform.
@@ -26,5 +26,6 @@ Enable **GitHub Dependabot** via [`.github/dependabot.yml`](../../.github/depend
 
 ## Consequences
 
-- Runtime deprecations and provider security fixes surface automatically every Monday with speculative plans attached.
+- Dependabot checks for eligible version updates every day; a check does not guarantee an update or pull request.
+- Dependabot security updates are triggered separately from this schedule when enabled and supported for the dependency; they are not delayed until the next version-update check.
 - Zero third-party credentials or bots added to the public repository.

@@ -1,4 +1,4 @@
-# Automated weekly dependency updates via GitHub Dependabot (ADR 0006, Issue #8).
+# Automated daily dependency updates via GitHub Dependabot (ADR 0006, Issue #8).
 # All PRs run full GitHub Actions CI + HCP Terraform read-only speculative plans.
 # Terraform applies are NEVER auto-triggered — platform team reviews & confirms in HCP.
 
@@ -7,9 +7,8 @@ updates:
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
-      interval: "weekly"
-      day: "monday"
-      time: "09:00"
+      interval: "cron"
+      cronjob: "0 9 * * *"
       timezone: "Australia/Sydney"
     open-pull-requests-limit: 5
     commit-message:
@@ -32,9 +31,8 @@ updates:
       - "/terraform/modules/workspace-iam-role"
       - "/examples/app-repo-consumer"
     schedule:
-      interval: "weekly"
-      day: "monday"
-      time: "09:00"
+      interval: "cron"
+      cronjob: "0 9 * * *"
       timezone: "Australia/Sydney"
     open-pull-requests-limit: 5
     commit-message:
