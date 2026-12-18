@@ -11,6 +11,7 @@ All significant architectural decisions for `landing-zone-aws` are recorded here
 | [0003](0003-account-vending-and-ou-structure.md) | Account Vending & AWS Organizations OU Structure | Accepted |
 | [0004](0004-oidc-dynamic-provider-credentials.md) | HCP Terraform OIDC Dynamic Provider Credentials | Accepted |
 | [0005](0005-future-multi-cloud-seams.md) | Provider-Agnostic Seams for Future Multi-Cloud (`landing-zone-azure` / GCP) | Accepted |
+| [0006](0006-automated-dependency-updates.md) | Automated Dependency Updates (Dependabot) | Accepted |
 
 ---
 
