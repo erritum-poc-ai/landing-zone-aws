@@ -16,7 +16,7 @@ locals {
     "kms:key",
     "lambda:function",
     "logs:log-group",
-    "rds:db",
+    "rds:ALL_SUPPORTED",
     "s3:bucket",
     "secretsmanager:secret",
     "sns:topic",

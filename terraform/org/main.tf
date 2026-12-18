@@ -12,12 +12,17 @@ resource "aws_organizations_organization" "this" {
   ]
 
   aws_service_access_principals = [
+    "account-access.amazonaws.com",
     "account.amazonaws.com",
     "cloudtrail.amazonaws.com",
+    "compute-optimizer.amazonaws.com",
     "config.amazonaws.com",
     "config-multiaccountsetup.amazonaws.com",
+    "cost-optimization-hub.bcm.amazonaws.com",
     "guardduty.amazonaws.com",
+    "iam.amazonaws.com",
     "inspector2.amazonaws.com",
+    "notifications.amazonaws.com",
     "securityhub.amazonaws.com",
     "sso.amazonaws.com",
     "tagpolicies.tag.amazonaws.com"
