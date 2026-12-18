@@ -1,0 +1,62 @@
+import "tfplan/v2" as tfplan
+import "strings"
+
+required_tags = [
+  "org",
+  "repo",
+  "owner",
+  "environment",
+  "cost-centre",
+  "managed-by",
+  "data-classification",
+]
+
+allowed_environments = ["dev", "staging", "prod", "sandbox"]
+allowed_classifications = ["public", "internal", "confidential", "restricted"]
+
+is_create_or_update = func(rc) {
+  return rc.change.actions contains "create" or rc.change.actions contains "update"
+}
+
+aws_resources = filter tfplan.resource_changes as _, rc {
+  strings.has_prefix(rc.type, "aws_") and
+    is_create_or_update(rc) and
+    rc.change.after is not null
+}
+
+violations = []
+
+for aws_resources as address, rc {
+  after = rc.change.after
+  if "tags_all" in keys(after) or "tags" in keys(after) {
+    tags = after.tags_all else (after.tags else {})
+    if tags is null {
+      tags = {}
+    }
+    for required_tags as k {
+      if k not in keys(tags) or tags[k] is null or tags[k] == "" {
+        append(violations, address + " missing mandatory tag: " + k)
+      }
+    }
+    if "org" in keys(tags) and tags["org"] != "erritum-poc-ai" {
+      append(violations, address + " invalid org tag: " + string(tags["org"]))
+    }
+    if "environment" in keys(tags) and tags["environment"] not in allowed_environments {
+      append(violations, address + " invalid environment tag: " + string(tags["environment"]))
+    }
+    if "managed-by" in keys(tags) and tags["managed-by"] != "terraform" {
+      append(violations, address + " invalid managed-by tag: " + string(tags["managed-by"]))
+    }
+    if "data-classification" in keys(tags) and tags["data-classification"] not in allowed_classifications {
+      append(violations, address + " invalid data-classification tag: " + string(tags["data-classification"]))
+    }
+  }
+}
+
+for violations as v {
+  print("VIOLATION:", v)
+}
+
+main = rule {
+  length(violations) == 0
+}

@@ -1,0 +1,79 @@
+# ==============================================================================
+# erritum-poc-ai Infrastructure Registry (Source of Truth)
+# ==============================================================================
+# Cloud-agnostic schema designed to be reused unchanged in future
+# landing-zone-azure and landing-zone-gcp repositories (see ADR 0005).
+#
+# Rules:
+# - Every application repo deploying cloud infrastructure MUST have one entry.
+# - Entries marked `status: EXAMPLE` are illustrative templates; replace or
+#   remove once real repositories are onboarded.
+# - `prod` MUST always have its own dedicated AWS account (`tenant_id`).
+# - After editing, run: `python3 registry/scripts/render_catalogue.py`
+#   (verified automatically in CI).
+#
+# Schema:
+#   schema_version: "1.0"
+#   org: "erritum-poc-ai"
+#   repos:
+#     - repo: "<github-repo-name>"
+#       status: "active | EXAMPLE | archived"
+#       cloud: "aws | azure | gcp"
+#       owner: "<github-team-or-handle>"
+#       cost_centre: "<cost-centre-code>"
+#       data_classification: "public | internal | confidential | restricted"
+#       primary_region: "<region-code>"
+#       environments:
+#         - name: "dev | staging | prod | sandbox"
+#           account_name: "<prefix>-<repo>-<env>"
+#           tenant_id: "<12-digit-aws-account-id or REPLACE_ME>"
+#           workspace: "<repo>-<env>"
+#           ssm_prefix: "/<prefix>/repos/<repo>/<env>"
+# ==============================================================================
+
+schema_version: "1.0"
+org: "erritum-poc-ai"
+
+repos:
+  - repo: "example-payments-api"
+    status: "EXAMPLE"
+    cloud: "aws"
+    owner: "@erritum-poc-ai/platform"
+    cost_centre: "REPLACE_ME_CC_PAYMENTS"
+    data_classification: "confidential"
+    primary_region: "ap-southeast-2"
+    environments:
+      - name: "dev"
+        account_name: "erritum-example-payments-api-dev"
+        tenant_id: "REPLACE_ME_ACCOUNT_ID"
+        workspace: "example-payments-api-dev"
+        ssm_prefix: "/erritum/repos/example-payments-api/dev"
+      - name: "staging"
+        account_name: "erritum-example-payments-api-staging"
+        tenant_id: "REPLACE_ME_ACCOUNT_ID"
+        workspace: "example-payments-api-staging"
+        ssm_prefix: "/erritum/repos/example-payments-api/staging"
+      - name: "prod"
+        account_name: "erritum-example-payments-api-prod"
+        tenant_id: "REPLACE_ME_ACCOUNT_ID"
+        workspace: "example-payments-api-prod"
+        ssm_prefix: "/erritum/repos/example-payments-api/prod"
+
+  - repo: "example-internal-portal"
+    status: "EXAMPLE"
+    cloud: "aws"
+    owner: "@erritum-poc-ai/platform"
+    cost_centre: "REPLACE_ME_CC_PORTAL"
+    data_classification: "internal"
+    primary_region: "ap-southeast-2"
+    environments:
+      - name: "dev"
+        account_name: "erritum-example-internal-portal-dev"
+        tenant_id: "REPLACE_ME_ACCOUNT_ID"
+        workspace: "example-internal-portal-dev"
+        ssm_prefix: "/erritum/repos/example-internal-portal/dev"
+      - name: "prod"
+        account_name: "erritum-example-internal-portal-prod"
+        tenant_id: "REPLACE_ME_ACCOUNT_ID"
+        workspace: "example-internal-portal-prod"
+        ssm_prefix: "/erritum/repos/example-internal-portal/prod"

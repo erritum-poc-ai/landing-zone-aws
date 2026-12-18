@@ -1,0 +1,16 @@
+# Platform team owns all landing zone foundation layers, modules, policies,
+# ADRs, and CI workflows.
+#
+# Gate 0 input #2: @erritum-poc-ai/platform
+
+*                               @erritum-poc-ai/platform
+/terraform/bootstrap/           @erritum-poc-ai/platform
+/terraform/org/                 @erritum-poc-ai/platform
+/terraform/identity/            @erritum-poc-ai/platform
+/terraform/security/            @erritum-poc-ai/platform
+/terraform/networking/          @erritum-poc-ai/platform
+/terraform/modules/             @erritum-poc-ai/platform
+/policies/                      @erritum-poc-ai/platform
+/registry/                      @erritum-poc-ai/platform
+/docs/decisions/                @erritum-poc-ai/platform
+/.github/                       @erritum-poc-ai/platform

@@ -1,0 +1,24 @@
+package erritum.allowed_regions
+
+import rego.v1
+
+allowed_regions := {"ap-southeast-2", "ap-southeast-4"}
+
+deny contains msg if {
+	some _, cfg in input.configuration.provider_config
+	cfg.name == "aws"
+	region := cfg.expressions.region.constant_value
+	not region in allowed_regions
+	msg := sprintf("AWS provider region '%s' is not in allowed Australian regions %v", [region, allowed_regions])
+}
+
+deny contains msg if {
+	some rc in input.resource_changes
+	startswith(rc.type, "aws_")
+	some action in rc.change.actions
+	action in {"create", "update"}
+	region := rc.change.after.region
+	region != ""
+	not region in allowed_regions
+	msg := sprintf("%s targets disallowed AWS region '%s' (allowed: %v)", [rc.address, region, allowed_regions])
+}

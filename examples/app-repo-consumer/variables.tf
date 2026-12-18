@@ -1,0 +1,50 @@
+variable "aws_region" {
+  description = "Target AWS region (must be within org allowed regions: ap-southeast-2 or ap-southeast-4)."
+  type        = string
+  default     = "ap-southeast-2"
+
+  validation {
+    condition     = contains(["ap-southeast-2", "ap-southeast-4"], var.aws_region)
+    error_message = "aws_region must be one of the allowed Australian regions: ap-southeast-2 or ap-southeast-4."
+  }
+}
+
+variable "repo_name" {
+  description = "Exact GitHub repository name in erritum-poc-ai."
+  type        = string
+  default     = "example-payments-api"
+}
+
+variable "owner" {
+  description = "Owning GitHub team or handle."
+  type        = string
+  default     = "@erritum-poc-ai/platform"
+}
+
+variable "environment" {
+  description = "Deployment environment."
+  type        = string
+  default     = "dev"
+
+  validation {
+    condition     = contains(["dev", "staging", "prod", "sandbox"], var.environment)
+    error_message = "environment must be one of: dev, staging, prod, sandbox."
+  }
+}
+
+variable "cost_centre" {
+  description = "Cost-centre tag matching registry/repos.yaml."
+  type        = string
+  default     = "REPLACE_ME_CC_PAYMENTS"
+}
+
+variable "data_classification" {
+  description = "Data classification tier."
+  type        = string
+  default     = "confidential"
+
+  validation {
+    condition     = contains(["public", "internal", "confidential", "restricted"], var.data_classification)
+    error_message = "data_classification must be one of: public, internal, confidential, restricted."
+  }
+}

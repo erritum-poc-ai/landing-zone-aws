@@ -1,0 +1,25 @@
+import "tfplan/v2" as tfplan
+
+forbidden_types = [
+  "aws_iam_access_key",
+  "aws_iam_user",
+  "aws_iam_user_login_profile",
+]
+
+violations = []
+
+for tfplan.resource_changes as address, rc {
+  if rc.type in forbidden_types {
+    if rc.change.actions contains "create" or rc.change.actions contains "update" {
+      append(violations, address + " (" + rc.type + ") prohibited — use IAM Identity Center and HCP OIDC")
+    }
+  }
+}
+
+for violations as v {
+  print("VIOLATION:", v)
+}
+
+main = rule {
+  length(violations) == 0
+}

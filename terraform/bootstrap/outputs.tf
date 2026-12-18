@@ -1,0 +1,31 @@
+output "oidc_provider_arn" {
+  description = "ARN of the HCP Terraform OIDC provider in the AWS Management Account."
+  value       = module.bootstrap_role.oidc_provider_arn
+}
+
+output "platform_layer_roles" {
+  description = "Plan and apply OIDC role ARNs for each core landing-zone layer."
+  value = {
+    bootstrap = {
+      plan_role_arn  = module.bootstrap_role.plan_role_arn
+      apply_role_arn = module.bootstrap_role.deploy_role_arn
+    }
+    org = {
+      plan_role_arn  = module.org_role.plan_role_arn
+      apply_role_arn = module.org_role.deploy_role_arn
+    }
+    identity = {
+      plan_role_arn  = module.identity_role.plan_role_arn
+      apply_role_arn = module.identity_role.deploy_role_arn
+    }
+    security = {
+      plan_role_arn  = module.security_role.plan_role_arn
+      apply_role_arn = module.security_role.deploy_role_arn
+    }
+  }
+}
+
+output "hcp_workspace_ids" {
+  description = "Created HCP Terraform workspace IDs (empty if manage_hcp_workspaces is false)."
+  value       = { for k, ws in tfe_workspace.layers : k => ws.id }
+}

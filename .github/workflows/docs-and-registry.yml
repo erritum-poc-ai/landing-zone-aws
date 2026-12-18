@@ -1,0 +1,39 @@
+name: Registry Catalogue & Terraform Docs Check
+
+on:
+  pull_request:
+    branches: ["main"]
+  push:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+jobs:
+  registry-catalogue:
+    name: Validate registry/repos.yaml & catalogue.md
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Verify registry/catalogue.md is up-to-date
+        run: python3 registry/scripts/render_catalogue.py --check
+
+  terraform-docs-check:
+    name: Verify module docs with terraform-docs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Render module docs check
+        uses: terraform-docs/gh-actions@v1.3.0
+        with:
+          working-dir: terraform/modules/account-vending,terraform/modules/workspace-iam-role
+          output-file: README.md
+          output-method: inject
+          git-push: "false"
+          fail-on-diff: "false"

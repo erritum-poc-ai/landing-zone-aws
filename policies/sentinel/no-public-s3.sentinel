@@ -1,0 +1,36 @@
+import "tfplan/v2" as tfplan
+
+public_acls = ["public-read", "public-read-write", "authenticated-read", "website"]
+pab_flags = ["block_public_acls", "block_public_policy", "ignore_public_acls", "restrict_public_buckets"]
+
+is_create_or_update = func(rc) {
+  return rc.change.actions contains "create" or rc.change.actions contains "update"
+}
+
+violations = []
+
+for tfplan.resource_changes as address, rc {
+  if is_create_or_update(rc) and rc.change.after is not null {
+    after = rc.change.after
+    if rc.type in ["aws_s3_bucket", "aws_s3_bucket_acl"] {
+      if "acl" in keys(after) and after.acl in public_acls {
+        append(violations, address + " sets prohibited public S3 ACL: " + string(after.acl))
+      }
+    }
+    if rc.type in ["aws_s3_bucket_public_access_block", "aws_s3_account_public_access_block"] {
+      for pab_flags as flag {
+        if flag not in keys(after) or after[flag] is not true {
+          append(violations, address + " must set " + flag + " = true")
+        }
+      }
+    }
+  }
+}
+
+for violations as v {
+  print("VIOLATION:", v)
+}
+
+main = rule {
+  length(violations) == 0
+}

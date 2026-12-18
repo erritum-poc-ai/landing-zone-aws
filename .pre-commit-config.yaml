@@ -1,0 +1,44 @@
+# Pre-commit hooks for landing-zone-aws
+# Install locally: pre-commit install
+# Run across repo: pre-commit run --all-files
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-json
+      - id: check-merge-conflict
+      - id: detect-private-key
+      - id: detect-aws-credentials
+        args: ["--allow-missing-credentials"]
+
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.24.2
+    hooks:
+      - id: gitleaks
+
+  - repo: https://github.com/antonbabenko/pre-commit-terraform
+    rev: v1.99.0
+    hooks:
+      - id: terraform_fmt
+      - id: terraform_tflint
+        args:
+          - --args=--config=__GIT_WORKING_DIR__/.tflint.hcl
+
+  - repo: local
+    hooks:
+      - id: forbid-tfstate
+        name: Forbid Terraform state files in Git
+        entry: "bash -c 'echo \"ERROR: Never commit .tfstate files to Git (see ADR 0002).\" && exit 1'"
+        language: system
+        files: '(^|/).*\.tfstate(\..*)?$'
+
+      - id: check-registry-catalogue
+        name: Verify registry/catalogue.md matches registry/repos.yaml
+        entry: python registry/scripts/render_catalogue.py --check
+        language: system
+        files: '^registry/(repos\.yaml|catalogue\.md|scripts/render_catalogue\.py)$'
+        pass_filenames: false

@@ -1,0 +1,60 @@
+import "tfplan/v2" as tfplan
+
+unrestricted_cidrs = ["0.0.0.0/0", "::/0"]
+
+is_create_or_update = func(rc) {
+  return rc.change.actions contains "create" or rc.change.actions contains "update"
+}
+
+violations = []
+
+for tfplan.resource_changes as address, rc {
+  if is_create_or_update(rc) and rc.change.after is not null {
+    after = rc.change.after
+
+    if rc.type == "aws_security_group" and "ingress" in keys(after) and after.ingress is not null {
+      for after.ingress as rule {
+        for (rule.cidr_blocks else []) as cidr {
+          if cidr in unrestricted_cidrs {
+            append(violations, address + " allows unrestricted IPv4 ingress from " + cidr)
+          }
+        }
+        for (rule.ipv6_cidr_blocks else []) as cidr6 {
+          if cidr6 in unrestricted_cidrs {
+            append(violations, address + " allows unrestricted IPv6 ingress from " + cidr6)
+          }
+        }
+      }
+    }
+
+    if rc.type == "aws_security_group_rule" and (after.type else "") == "ingress" {
+      for (after.cidr_blocks else []) as cidr {
+        if cidr in unrestricted_cidrs {
+          append(violations, address + " allows unrestricted IPv4 ingress from " + cidr)
+        }
+      }
+      for (after.ipv6_cidr_blocks else []) as cidr6 {
+        if cidr6 in unrestricted_cidrs {
+          append(violations, address + " allows unrestricted IPv6 ingress from " + cidr6)
+        }
+      }
+    }
+
+    if rc.type == "aws_vpc_security_group_ingress_rule" {
+      if (after.cidr_ipv4 else "") in unrestricted_cidrs {
+        append(violations, address + " allows unrestricted IPv4 ingress from " + after.cidr_ipv4)
+      }
+      if (after.cidr_ipv6 else "") in unrestricted_cidrs {
+        append(violations, address + " allows unrestricted IPv6 ingress from " + after.cidr_ipv6)
+      }
+    }
+  }
+}
+
+for violations as v {
+  print("VIOLATION:", v)
+}
+
+main = rule {
+  length(violations) == 0
+}
