@@ -54,6 +54,47 @@ class PostureTests(unittest.TestCase):
             rows = posture.hcp_checks("org", "core", "dummy", NOW)
         self.assertEqual([row.status for row in rows], ["UNVERIFIED", "UNVERIFIED"])
 
+    @staticmethod
+    def alert_responses(alerts, can_update=False, created=NOW - timedelta(days=1), applied=NOW,
+                        mode="remote"):
+        """HCP responses keyed by URL, in the shapes the live API returned."""
+        def respond(url, token=None):
+            if "/notification-configurations" in url:
+                return {"data": [{"attributes": {"name": n, "enabled": e}} for n, e in alerts], "links": {}}
+            if "/runs?" in url:
+                return {"data": [{"attributes": {"created-at": applied.isoformat()}}] if applied else []}
+            if url.endswith("/erritum-lz-bootstrap"):
+                return {"data": {"id": "ws-bootstrap", "attributes": {}}}
+            return {"data": {"id": "ws-example", "attributes": {
+                "execution-mode": mode, "created-at": created.isoformat(),
+                "permissions": {"can-update": can_update}}}}
+        return respond
+
+    def alert_status(self, **kwargs):
+        with patch.object(posture, "get_json", side_effect=self.alert_responses(**kwargs)):
+            rows = posture.hcp_alert_checks("org", ["core"], "dummy", "erritum-lz-bootstrap")
+        self.assertEqual([row.name for row in rows], ["HCP core run alerts"])
+        return rows[0].status
+
+    def test_visible_run_alerts(self):
+        managed = posture.RUN_ALERT_NAME
+        self.assertEqual(self.alert_status(alerts=[(managed, True)]), "PASS")
+        self.assertEqual(self.alert_status(alerts=[(managed, False)]), "FAIL")
+        self.assertEqual(self.alert_status(alerts=[(managed, True), (managed, True)]), "FAIL")
+        self.assertEqual(self.alert_status(alerts=[("unrelated", True)], can_update=True), "FAIL")
+
+    def test_hidden_alert_list_falls_back_to_bootstrap_reconciliation(self):
+        # A read-only token gets an empty list, not an error, even when the alert exists.
+        self.assertEqual(self.alert_status(alerts=[]), "PASS")
+        self.assertEqual(self.alert_status(alerts=[], applied=NOW - timedelta(days=2)), "FAIL")
+        self.assertEqual(self.alert_status(alerts=[], applied=None), "UNVERIFIED")
+
+    def test_run_alerts_not_applicable_or_unknown(self):
+        self.assertEqual(self.alert_status(alerts=[], mode="local"), "PASS")
+        self.assertEqual(self.alert_status(alerts=[], mode=None), "UNVERIFIED")
+        rows = posture.hcp_alert_checks("org", ["core"], None, "erritum-lz-bootstrap")
+        self.assertEqual([row.status for row in rows], ["UNVERIFIED"])
+
     def test_scheduled_run_must_be_recent_and_successful(self):
         for hours, status, conclusion, expected in [
             (1, "completed", "success", "PASS"), (31, "completed", "success", "FAIL"),
