@@ -3,12 +3,11 @@
 # private HCP Terraform workload_accounts value; do not replace the map.
 workload_accounts = {
   stock-compare-dev = {
-    repo                    = "stock-compare"
-    environment             = "dev"
-    owner                   = "@erritum-poc-ai/platform"
-    cost_centre             = "platform-poc"
-    data_classification     = "public"
-    enable_melbourne_region = false
-    shared_vpc_id           = "none"
+    repo                = "stock-compare"
+    environment         = "dev"
+    owner               = "@erritum-poc-ai/platform"
+    cost_centre         = "platform-poc"
+    data_classification = "public"
+    shared_vpc_id       = "none"
   }
 }
