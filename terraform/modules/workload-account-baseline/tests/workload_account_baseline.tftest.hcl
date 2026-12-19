@@ -1,5 +1,8 @@
 mock_provider "aws" {
   override_during = plan
+  mock_data "aws_region" {
+    defaults = { region = "ap-southeast-2" }
+  }
   mock_data "aws_caller_identity" {
     defaults = {
       account_id = "222222222222"
@@ -98,6 +101,57 @@ run "dev_baseline_without_github_oidc_skips_github_resources" {
     condition     = !contains(keys(aws_ssm_parameter.workload_context), "plan_role_arn") && !contains(keys(aws_ssm_parameter.workload_context), "github_deploy_role_arn")
     error_message = "Optional SSM parameters must be omitted when split plan role and GitHub OIDC are disabled."
   }
+}
+
+run "different_selected_region_can_be_described" {
+  command = plan
+  override_data {
+    target = data.aws_region.current
+    values = { region = "zz-test-987" }
+  }
+  variables {
+    repo                = "example"
+    environment         = "dev"
+    owner               = "platform"
+    cost_centre         = "example"
+    data_classification = "internal"
+    selected_region     = "zz-test-987"
+    primary_region      = "zz-test-987"
+  }
+  assert {
+    condition     = aws_ssm_parameter.workload_context["primary_region"].value == "zz-test-987"
+    error_message = "The selected Region must propagate into workload-local SSM."
+  }
+}
+
+run "different_primary_region_is_rejected" {
+  command = plan
+  variables {
+    repo                = "example"
+    environment         = "dev"
+    owner               = "platform"
+    cost_centre         = "example"
+    data_classification = "internal"
+    selected_region     = "ap-southeast-2"
+    primary_region      = "ap-southeast-4"
+  }
+  expect_failures = [var.primary_region]
+}
+
+run "wrong_provider_region_is_rejected" {
+  command = plan
+  override_data {
+    target = data.aws_region.current
+    values = { region = "zz-test-987" }
+  }
+  variables {
+    repo                = "example"
+    environment         = "dev"
+    owner               = "platform"
+    cost_centre         = "example"
+    data_classification = "internal"
+  }
+  expect_failures = [data.aws_region.current]
 }
 
 run "prod_requires_plan_apply_split" {

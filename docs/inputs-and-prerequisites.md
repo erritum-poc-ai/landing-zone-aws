@@ -40,7 +40,7 @@ This document records the exact prerequisites status, confirmed inputs, and unre
 | --- | --- | --- |
 | 1 | GitHub org / repo / visibility / default branch | `erritum-poc-ai` / `landing-zone-aws` / `public` *(read-only except `@erritum`)* / `main` |
 | 2 | Platform team (CODEOWNERS & HCP admin team) | GitHub: `@erritum-poc-ai/platform`; HCP Terraform team: `platform-admins` |
-| 3 | Primary AWS region & allowed-region list | Primary: **`ap-southeast-2`** (Sydney); Allowed: **`["ap-southeast-2", "ap-southeast-4"]`** (Australia: Sydney + Melbourne). Note: `ap-southeast-4` is an opt-in AWS region — see [ADR 0003](decisions/0003-account-vending-and-ou-structure.md). |
+| 3 | Primary AWS region & allowed-region list | Selected: **`ap-southeast-2`** (Sydney). The reviewed repository boundary is in `policies/region-boundary.json`; verify the actual deployed SCP and AWS-managed restrictions before applying. See [Region boundary migration](runbooks/region-boundary-migration.md). |
 | 4 | Naming prefix | **`erritum`** |
 | 5 | Environment set & prod isolation | **`dev \| staging \| prod \| sandbox`**; confirmed **`prod` always gets its own dedicated AWS account**. |
 | 6a | AWS Management Account ID | **Confirmed** *(provisioned via AWS Settings advanced features; supplied at runtime via HCP workspace variables / git-ignored `*.tfvars` — omitted from public Git)* |
@@ -50,7 +50,7 @@ This document records the exact prerequisites status, confirmed inputs, and unre
 | 8b | Break-glass contact email | **Confirmed** *(supplied in password manager & AWS console — omitted from public Git)* |
 | 10a | Monthly POC budget, thresholds & alert email | **`50 USD`** / month, thresholds **`50% / 80% / 100%`** *(alert email supplied in AWS/HCP console — omitted from public Git)* |
 | 10c | Platform default cost-centre tag | **`platform-poc`** |
-| 11 | Log/audit retention & compliance | **365 days** with S3 Object Lock (**Governance** mode for POC; upgrade to Compliance mode for regulated prod). No extra compliance standard beyond Australia-only region residency (`ap-southeast-2`, `ap-southeast-4`). |
+| 11 | Log/audit retention & compliance | **365 days** with S3 Object Lock (**Governance** mode for POC; upgrade to Compliance mode for regulated prod). No extra compliance standard beyond the selected-Region residency requirement. |
 | 12 | DNS delegation | **`none for Phase 1`** (deferred to Phase 2). |
 | 13 | Phase 2 networking requirements | **No VPN/on-prem or pre-allocated CIDRs yet**; networking layer stays stub-only with `REPLACE_ME` CIDRs and all hourly-cost resources defaulting to OFF. |
 | 14 | Platform alert notification channel | **Email + Slack webhook** *(both email address and webhook URL entered directly in HCP Terraform / AWS console — omitted from public Git)*. |

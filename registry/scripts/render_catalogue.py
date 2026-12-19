@@ -9,6 +9,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import json
 import pathlib
 import sys
 from typing import Any
@@ -104,7 +105,7 @@ def load_registry(path: pathlib.Path) -> dict[str, Any]:
         return _fallback_parse_yaml(text)
 
 
-def validate_registry(data: dict[str, Any], *, public: bool = False) -> list[str]:
+def validate_registry(data: dict[str, Any], *, public: bool = False, selected_region: str | None = None) -> list[str]:
     errors: list[str] = []
     if data.get("org") != "erritum-poc-ai":
         errors.append(f"Expected org 'erritum-poc-ai', got {data.get('org')!r}")
@@ -133,6 +134,8 @@ def validate_registry(data: dict[str, Any], *, public: bool = False) -> list[str
         for req in ("owner", "cost_centre", "primary_region"):
             if not repo.get(req):
                 errors.append(f"{name}: missing required field '{req}'")
+        if selected_region and repo.get("cloud") == "aws" and repo.get("primary_region") != selected_region:
+            errors.append(f"{name}: AWS primary_region must match the reviewed selected Region")
 
         envs = repo.get("environments") or []
         if not envs:
@@ -224,7 +227,8 @@ def main() -> int:
     args = parser.parse_args()
 
     data = load_registry(REGISTRY_PATH)
-    errors = validate_registry(data, public=True)
+    selected_region = json.loads((REPO_ROOT / "policies" / "region-boundary.json").read_text(encoding="utf-8"))["selected_region"]
+    errors = validate_registry(data, public=True, selected_region=selected_region)
     if errors:
         print("ERROR: registry/repos.yaml validation failed:", file=sys.stderr)
         for err in errors:

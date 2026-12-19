@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 import sys
 
-from render_catalogue import ALLOWED_ENVS, load_registry, validate_registry
+from render_catalogue import ALLOWED_ENVS, REPO_ROOT, load_registry, validate_registry
 
 PLATFORM = "erritum-poc-ai/landing-zone-aws"
 
@@ -41,7 +41,8 @@ def main():
     args = parser.parse_args()
     try:
         registry = load_registry(args.registry)
-        if validate_registry(registry):
+        boundary = json.loads((REPO_ROOT / "policies" / "region-boundary.json").read_text(encoding="utf-8"))
+        if validate_registry(registry, selected_region=boundary["selected_region"]):
             raise ValueError("Registry validation failed")
         marker = json.loads(args.marker.read_text(encoding="utf-8"))
         check(marker, registry, args.repository)

@@ -24,7 +24,7 @@ flowchart TB
     POL["Policy Set (OPA / Sentinel)<br/>Mandatory tags, regions, S3, SG, no static keys"]
   end
 
-  subgraph AWS["AWS Organization (Primary: ap-southeast-2 | Allowed: ap-southeast-2, ap-southeast-4)"]
+  subgraph AWS["AWS Organization (selected Region: ap-southeast-2)"]
     MGMT["Management Account<br/>Orgs, SCPs, Tag Policies, Identity Center, SSM Publication"]
     subgraph SEC_OU["Security OU"]
       LOG["erritum-log-archive<br/>Org CloudTrail S3 + Object Lock (365d)"]
@@ -70,7 +70,7 @@ Service icons from the [AWS Architecture Icons library](https://aws.amazon.com/a
 | [`terraform/networking/`](terraform/networking/) | `erritum-lz-networking` *(optional)* | **Phase 2 stub only** — documented hub-spoke design; hourly-cost resources (TGW, NAT GW) default OFF; CIDRs marked `REPLACE_ME`. | Phase 2 |
 | [`terraform/modules/account-vending/`](terraform/modules/account-vending/) | *(reusable module)* | Creates a member AWS account, places it in an OU, applies mandatory tags, and outputs metadata for role/SSM wiring. | — |
 | [`terraform/modules/workspace-iam-role/`](terraform/modules/workspace-iam-role/) | *(reusable module)* | Creates HCP Terraform OIDC trust + least-privilege deploy role(s) scoped to a single workspace and account. | — |
-| [`policies/`](policies/) | *(HCP Policy Set & CI)* | 5 guardrails in both OPA (`.rego`) and Sentinel (`.sentinel`): mandatory tags, no public S3, no `0.0.0.0/0` ingress, allowed regions (`ap-southeast-2`, `ap-southeast-4`), no static IAM keys. | Every PR/plan |
+| [`policies/`](policies/) | *(HCP Policy Set & CI)* | 5 guardrails in both OPA (`.rego`) and Sentinel (`.sentinel`): mandatory tags, no public S3, no `0.0.0.0/0` ingress, the [reviewed selected Region](policies/region-boundary.json), no static IAM keys. | Every PR/plan |
 | [`registry/`](registry/) | *(CI-rendered)* | `repos.yaml` source of truth + generated `catalogue.md` tracking every app repo's AWS accounts, HCP workspaces, owner, cost-centre, and data classification. | Every PR |
 | [`examples/app-repo-consumer/`](examples/app-repo-consumer/) | *(template)* | Worked example of an app repo's `versions.tf`, `providers.tf`, and SSM lookups consuming this landing zone. | Reference |
 
@@ -94,6 +94,7 @@ Service icons from the [AWS Architecture Icons library](https://aws.amazon.com/a
 - [Runbooks](docs/runbooks/):
   - [Bootstrap & State Migration](docs/runbooks/bootstrap.md)
   - [HCP Terraform Run Notifications](docs/runbooks/hcp-run-notifications.md)
+  - [Workload Region Boundary Migration](docs/runbooks/region-boundary-migration.md)
   - [Daily AWS and Terraform Posture Checks](docs/runbooks/daily-posture.md)
   - [Automation Inventory and Change Visibility](docs/runbooks/automation-observability.md)
   - [State Break-Glass Procedure](docs/runbooks/state-break-glass.md)

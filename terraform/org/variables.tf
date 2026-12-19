@@ -4,16 +4,34 @@ variable "naming_prefix" {
   default     = "erritum"
 }
 
-variable "primary_region" {
-  description = "Primary AWS region."
-  type        = string
-  default     = "ap-southeast-2"
+locals {
+  selected_region = jsondecode(file("${path.module}/../../policies/region-boundary.json")).selected_region
 }
 
+# Compatibility assertion; this input cannot override the boundary.
+# tflint-ignore: terraform_unused_declarations
+variable "primary_region" {
+  description = "Optional assertion of the project's selected AWS Region; defaults to the reviewed boundary when unset."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.primary_region == null || var.primary_region == local.selected_region
+    error_message = "primary_region must match the reviewed selected Region in policies/region-boundary.json."
+  }
+}
+
+# Compatibility assertion; this input cannot override the boundary.
+# tflint-ignore: terraform_unused_declarations
 variable "allowed_regions" {
-  description = "AWS regions allowed by the region-restriction SCP (confirmed Australia-only at Gate 0)."
+  description = "Deprecated compatibility input. If set, it must exactly match the single selected Region boundary."
   type        = list(string)
-  default     = ["ap-southeast-2", "ap-southeast-4"]
+  default     = null
+
+  validation {
+    condition     = var.allowed_regions == null ? true : toset(var.allowed_regions) == toset([local.selected_region])
+    error_message = "allowed_regions must be unset or contain only the selected Region in policies/region-boundary.json."
+  }
 }
 
 variable "account_email_domain" {
@@ -53,6 +71,7 @@ variable "workload_accounts" {
     cost_centre             = string
     data_classification     = string
     enable_melbourne_region = optional(bool, false)
+    opt_in_regions          = optional(set(string), [])
     shared_vpc_id           = optional(string, "none")
   }))
   default = {}
@@ -60,9 +79,11 @@ variable "workload_accounts" {
   validation {
     condition = alltrue([
       for k, v in var.workload_accounts :
-      contains(["dev", "staging", "prod", "sandbox"], v.environment)
+      contains(["dev", "staging", "prod", "sandbox"], v.environment) &&
+      alltrue([for region in v.opt_in_regions : region == local.selected_region]) &&
+      (!v.enable_melbourne_region || local.selected_region == "ap-southeast-4")
     ])
-    error_message = "Every workload account environment must be one of: dev, staging, prod, sandbox."
+    error_message = "Workload environments must be valid; any account Region opt-in must equal the project's selected Region."
   }
 }
 

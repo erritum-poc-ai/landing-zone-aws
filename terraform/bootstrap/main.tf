@@ -145,7 +145,7 @@ data "aws_iam_policy_document" "org_apply" {
       "ssm:ListTagsForResource"
     ]
     resources = [
-      "arn:aws:ssm:${var.primary_region}:${var.aws_management_account_id}:parameter/${var.naming_prefix}/repos/*"
+      "arn:aws:ssm:${local.selected_region}:${var.aws_management_account_id}:parameter/${var.naming_prefix}/repos/*"
     ]
   }
 }
@@ -442,7 +442,7 @@ resource "tfe_variable" "aws_region" {
 
   workspace_id = tfe_workspace.layers[each.key].id
   key          = "AWS_REGION"
-  value        = var.primary_region
+  value        = local.selected_region
   category     = "env"
   description  = "Primary AWS region for platform layer."
 }

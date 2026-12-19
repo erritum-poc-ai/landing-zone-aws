@@ -69,7 +69,7 @@ Add `.landing-zone.json` and an **AWS landing zone** README section using the [m
 Open a test PR in your application repo:
 - GitHub Actions runs `terraform fmt -check`, `terraform validate`, `tflint`, and policy checks.
 - HCP Terraform runs a **speculative plan** using OIDC dynamic credentials and posts the result on your PR.
-- Policies verify all 7 mandatory tags, Australia-only regions (`ap-southeast-2` / `ap-southeast-4`), no public S3, no `0.0.0.0/0` ingress, and no static IAM keys.
+- Policies verify all 7 mandatory tags, known AWS provider/resource Regions against the reviewed selected Region, no public S3, no `0.0.0.0/0` ingress, and no static IAM keys. Unknown Regions and global-service exceptions need separate review.
 - Peer review → merge to `main` → review the HCP plan and manually confirm the apply. Do not mark an environment `live` until its deployment and operational checks are verified.
 
 ---

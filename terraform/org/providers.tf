@@ -1,5 +1,5 @@
 provider "aws" {
-  region = var.primary_region
+  region = local.selected_region
 
   default_tags {
     tags = {

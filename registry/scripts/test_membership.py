@@ -26,6 +26,12 @@ class MembershipTests(unittest.TestCase):
             with self.subTest(changes=changes, repo=repo), self.assertRaises(ValueError):
                 check({**self.marker, **changes}, self.registry, repo)
 
+    def test_selected_region_can_be_configured_but_mismatch_fails(self):
+        self.assertEqual(validate_registry(self.registry, selected_region="ap-southeast-2"), [])
+        self.assertTrue(validate_registry(self.registry, selected_region="zz-test-987"))
+        self.registry["repos"][0]["primary_region"] = "zz-test-987"
+        self.assertEqual(validate_registry(self.registry, selected_region="zz-test-987"), [])
+
     def test_public_redaction_and_environment_stage(self):
         env = self.registry["repos"][0]["environments"][0]
         env.update(tenant_id="123456789012", onboarding_stage="incorrect")

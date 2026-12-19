@@ -11,6 +11,15 @@
 
 data "aws_caller_identity" "current" {}
 
+data "aws_region" "current" {
+  lifecycle {
+    postcondition {
+      condition     = self.region == var.primary_region
+      error_message = "The AWS provider Region must match the approved selected_region."
+    }
+  }
+}
+
 locals {
   workspace_name  = coalesce(var.hcp_workspace_name, "${var.repo}-${var.environment}")
   github_env_name = coalesce(var.github_environment, var.environment)
@@ -166,7 +175,7 @@ locals {
     }
     primary_region = {
       name  = "${local.ssm_prefix}/primary_region"
-      value = var.primary_region
+      value = data.aws_region.current.region
       desc  = "Primary AWS region for ${var.repo} (${var.environment})."
     }
     shared_vpc_id = {

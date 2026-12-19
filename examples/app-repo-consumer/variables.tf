@@ -1,11 +1,17 @@
+variable "selected_region" {
+  description = "The reviewed AWS project's selected Region, supplied by platform configuration."
+  type        = string
+  default     = "ap-southeast-2"
+}
+
 variable "aws_region" {
-  description = "Target AWS region (must be within org allowed regions: ap-southeast-2 or ap-southeast-4)."
+  description = "Target AWS Region; must match the project's selected Region."
   type        = string
   default     = "ap-southeast-2"
 
   validation {
-    condition     = contains(["ap-southeast-2", "ap-southeast-4"], var.aws_region)
-    error_message = "aws_region must be one of the allowed Australian regions: ap-southeast-2 or ap-southeast-4."
+    condition     = var.aws_region == var.selected_region && can(regex("^[a-z][a-z0-9]*(-[a-z0-9]+)+-[0-9]+$", var.aws_region))
+    error_message = "aws_region must match the approved selected_region."
   }
 }
 

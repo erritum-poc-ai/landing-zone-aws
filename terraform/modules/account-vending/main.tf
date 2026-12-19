@@ -26,12 +26,30 @@ resource "aws_organizations_account" "this" {
   }
 }
 
-# Optional enablement of the ap-southeast-4 (Melbourne) opt-in region.
-# Requires AWS Account Management trusted access enabled in AWS Organizations.
+# Retain this exact address when migrating the legacy boolean to the generic
+# input. Removing an opt-in is blocked rather than silently disabling a Region.
 resource "aws_account_region" "melbourne" {
-  count = var.enable_melbourne_region ? 1 : 0
+  count = var.enable_melbourne_region || contains(var.opt_in_regions, "ap-southeast-4") ? 1 : 0
 
   account_id  = aws_organizations_account.this.id
   region_name = "ap-southeast-4"
   enabled     = true
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+# An opt-in does not grant deployment permission; managed SCP/RCP controls and
+# the platform's approved boundary still apply. Default is no opt-in.
+resource "aws_account_region" "selected" {
+  for_each = setsubtract(var.opt_in_regions, toset(["ap-southeast-4"]))
+
+  account_id  = aws_organizations_account.this.id
+  region_name = each.value
+  enabled     = true
+
+  lifecycle {
+    prevent_destroy = true
+  }
 }

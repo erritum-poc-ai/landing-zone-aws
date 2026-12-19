@@ -54,14 +54,24 @@ variable "data_classification" {
   }
 }
 
+variable "selected_region" {
+  description = "Approved selected Region for this project; pass the reviewed platform Region boundary."
+  type        = string
+  default     = "ap-southeast-2"
+  validation {
+    condition     = can(regex("^[a-z][a-z0-9]*(-[a-z0-9]+)+-[0-9]+$", var.selected_region))
+    error_message = "selected_region must be an AWS Region code."
+  }
+}
+
 variable "primary_region" {
-  description = "Primary AWS region for this workload account (Australian residency: ap-southeast-2 or ap-southeast-4)."
+  description = "Region for workload-local SSM metadata; must match the project's approved selected Region."
   type        = string
   default     = "ap-southeast-2"
 
   validation {
-    condition     = contains(["ap-southeast-2", "ap-southeast-4"], var.primary_region)
-    error_message = "primary_region must be one of: ap-southeast-2, ap-southeast-4."
+    condition     = var.primary_region == var.selected_region
+    error_message = "primary_region must match selected_region; use only the approved project Region."
   }
 }
 

@@ -33,7 +33,7 @@ For this rollout use the project's selected Region, Sydney (`ap-southeast-2`). C
 
 ## 4. Provision Per-Account Baseline (OIDC, S3 Block & Local SSM)
 
-Using [`terraform/modules/workload-account-baseline/`](../../terraform/modules/workload-account-baseline/) (executed against each newly vended member account using `OrganizationAccountAccessRole`, with `expected_account_id` pinned to prevent mis-targeted applies):
+Use [`terraform/modules/workload-account-baseline/`](../../terraform/modules/workload-account-baseline/) against each newly vended member account with `OrganizationAccountAccessRole`. Pin `expected_account_id` and use the reviewed [Region boundary](../../policies/region-boundary.json) for `selected_region`, `primary_region`, and the AWS provider. The baseline checks the provider Region before publishing account-local metadata.
 
 1. Creates the HCP Terraform OIDC provider (`https://app.terraform.io`, audience `aws.workload.identity`) and workspace-scoped deploy role(s) pinned to `organization:erritum-poc-ai:project:erritum-workloads:workspace:<repo>-<env>:run_phase:<plan|apply|*>`.
    - For `prod`, `enable_plan_apply_split = true` is enforced by module precondition (separate read-only plan role and least-privilege apply role).

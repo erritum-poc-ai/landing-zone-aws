@@ -86,9 +86,9 @@ resource "tfe_variable" "workload_aws_region" {
 
   workspace_id = tfe_workspace.workloads[each.key].id
   key          = "AWS_REGION"
-  value        = each.value.primary_region
+  value        = local.selected_region
   category     = "env"
-  description  = "Primary Australian AWS region for workload workspace."
+  description  = "Approved selected AWS Region for the workload workspace."
 }
 
 resource "tfe_variable" "workload_aws_plan_role" {

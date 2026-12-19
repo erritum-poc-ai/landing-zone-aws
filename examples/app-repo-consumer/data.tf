@@ -20,6 +20,13 @@ data "aws_ssm_parameter" "deploy_role_arn" {
 
 data "aws_ssm_parameter" "primary_region" {
   name = "${local.lz_ssm_prefix}/primary_region"
+
+  lifecycle {
+    postcondition {
+      condition     = self.value == var.aws_region
+      error_message = "The workload Region published in SSM does not match the configured AWS Region."
+    }
+  }
 }
 
 # Phase 2 networking stub: returns "none" in Phase 1 until shared hub-spoke is enabled.

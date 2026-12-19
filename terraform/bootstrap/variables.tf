@@ -4,10 +4,21 @@ variable "naming_prefix" {
   default     = "erritum"
 }
 
+locals {
+  selected_region = jsondecode(file("${path.module}/../../policies/region-boundary.json")).selected_region
+}
+
+# Compatibility assertion; this input cannot override the boundary.
+# tflint-ignore: terraform_unused_declarations
 variable "primary_region" {
-  description = "Primary AWS region for platform resources."
+  description = "Optional assertion of the project's selected AWS Region; defaults to the reviewed boundary when unset."
   type        = string
-  default     = "ap-southeast-2"
+  default     = null
+
+  validation {
+    condition     = var.primary_region == null || var.primary_region == local.selected_region
+    error_message = "The bootstrap Region must match the reviewed selected Region in policies/region-boundary.json."
+  }
 }
 
 variable "aws_management_account_id" {
@@ -129,7 +140,7 @@ variable "workload_workspaces" {
     repo              = string
     environment       = string
     working_directory = optional(string, "infra")
-    primary_region    = optional(string, "ap-southeast-2")
+    primary_region    = optional(string)
     apply_role_arn    = string
     plan_role_arn     = optional(string, null)
     auto_apply        = optional(bool, false)
@@ -144,9 +155,9 @@ variable "workload_workspaces" {
       k == "${v.repo}-${v.environment}" &&
       can(regex("^[a-z0-9][a-z0-9-]*$", v.repo)) &&
       contains(["dev", "staging", "prod", "sandbox"], v.environment) &&
-      contains(["ap-southeast-2", "ap-southeast-4"], v.primary_region)
+      (v.primary_region == null || v.primary_region == local.selected_region)
     ])
-    error_message = "Each workload_workspaces entry must use key '<repo>-<env>', a valid repo slug, environment in dev|staging|prod|sandbox, and an allowed Australian region."
+    error_message = "Each workload workspace must have a valid key, repo and environment, and target only the project's selected Region."
   }
 
   validation {

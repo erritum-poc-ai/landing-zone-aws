@@ -129,5 +129,7 @@ module "workload_accounts" {
   environment             = each.value.environment
   cost_centre             = each.value.cost_centre
   data_classification     = each.value.data_classification
+  selected_region         = local.selected_region
   enable_melbourne_region = each.value.enable_melbourne_region
+  opt_in_regions          = each.value.opt_in_regions
 }

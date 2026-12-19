@@ -79,8 +79,9 @@ resource "aws_organizations_policy" "baseline_guardrails" {
   content     = data.aws_iam_policy_document.baseline_guardrails.json
 }
 
-# Restricts all regional AWS API calls to var.allowed_regions (ap-southeast-2, ap-southeast-4)
-# while exempting AWS global control-plane services.
+# The selected Region comes from the reviewed shared boundary. This narrows the
+# legacy two-Region ceiling; review its effect on existing workloads before apply.
+# Global control-plane exceptions remain unchanged and require separate review.
 data "aws_iam_policy_document" "region_restriction" {
   statement {
     sid    = "DenyDisallowedRegions"
@@ -119,14 +120,14 @@ data "aws_iam_policy_document" "region_restriction" {
     condition {
       test     = "StringNotEquals"
       variable = "aws:RequestedRegion"
-      values   = var.allowed_regions
+      values   = [local.selected_region]
     }
   }
 }
 
 resource "aws_organizations_policy" "region_restriction" {
   name        = "${var.naming_prefix}-region-restriction"
-  description = "Restricts regional AWS operations to allowed Australian regions (ap-southeast-2, ap-southeast-4)."
+  description = "Restricts regional AWS operations to the approved selected Region; global-service exceptions apply."
   type        = "SERVICE_CONTROL_POLICY"
   content     = data.aws_iam_policy_document.region_restriction.json
 }
