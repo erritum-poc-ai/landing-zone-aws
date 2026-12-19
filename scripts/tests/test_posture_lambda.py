@@ -21,10 +21,10 @@ class HostedPostureTests(unittest.TestCase):
         self.assertFalse(hosted.scheduled_run(event, "wrong-schedule", NOW))
         self.assertFalse(hosted.scheduled_run(event, SCHEDULE_ARN, NOW + timedelta(hours=2)))
 
-    def run_handler(self, rows, event, use_hcp_token=True):
+    def run_handler(self, rows, event, use_hcp_token=True, backup_config=None):
         clients = {name: MagicMock() for name in ("secretsmanager", "sns", "cloudwatch")}
         clients["secretsmanager"].get_secret_value.return_value = {"SecretString": "not-a-real-token"}
-        env = {"POSTURE_CONFIG": json.dumps({"reader_roles": {}}), "AWS_REGION": "ap-southeast-2",
+        env = {"POSTURE_CONFIG": json.dumps({"reader_roles": {}, **(backup_config or {})}), "AWS_REGION": "ap-southeast-2",
                "POSTURE_SCHEDULE_ARN": SCHEDULE_ARN,
                "POSTURE_TOPIC_ARN": "test-topic-arn", "AWS_LAMBDA_FUNCTION_NAME": "test-posture"}
         if use_hcp_token:
@@ -82,6 +82,12 @@ class HostedPostureTests(unittest.TestCase):
         self.assertEqual(result["needs_attention"], 0)
         clients["sns"].publish.assert_not_called()
         clients["cloudwatch"].put_metric_data.assert_called_once()
+
+    def test_configured_backup_access_gap_is_actionable(self):
+        row = Check("Off-platform Terraform state backup", "UNVERIFIED", "Access denied")
+        result, clients = self.run_handler([row], {}, backup_config={"backup_marker_role": "test-role"})
+        self.assertEqual(result["needs_attention"], 1)
+        clients["sns"].publish.assert_called_once()
 
     def test_unknown_cross_account_scope_does_not_use_audit_credentials(self):
         session = MagicMock()

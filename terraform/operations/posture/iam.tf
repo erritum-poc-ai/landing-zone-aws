@@ -27,7 +27,7 @@ resource "aws_iam_role_policy" "checker" {
         Sid      = "AssumeOnlyPostureReaderRoles"
         Effect   = "Allow"
         Action   = "sts:AssumeRole"
-        Resource = values(var.reader_roles)
+        Resource = concat(values(var.reader_roles), var.backup_marker_role == null ? [] : [var.backup_marker_role])
       },
       {
         Sid       = "ReadAuditConfiguration"

@@ -60,6 +60,8 @@ If HCP Terraform is inaccessible (account lockout, org suspension, or planned of
 
 1. **First attempt normal HCP recovery:** Use the HCP Terraform MFA recovery codes stored in your password manager (or have a second Org Owner restore access).
 2. **If off-platform recovery is required:**
-   - Retrieve the latest encrypted `.tfstate` snapshot for each workspace from the dedicated DR state-backup S3 bucket in `ap-southeast-2` (platform-admin IAM access only).
-   - Never run `terraform apply` against both HCP Terraform and S3 concurrently (prevents split-brain).
-   - Replace the `cloud {}` block in each layer's `versions.tf` with `backend "s3" {}` (with `encrypt = true`, `kms_key_id`, `use_lockfile = true`, and per-layer key paths), run `terraform init` + `terraform state push` (incrementing `serial` if needed), and run a read-only `terraform plan` to confirm zero unexpected diffs before resuming applies.
+   - First verify that [the independent backup](state-backup.md) was deployed, a suitable snapshot exists, and its checksum and recovery access were tested. Until then, the off-platform backup is **unverified**; do not assume this bucket or data exists.
+   - Obtain the required second-reviewer approval and agree which operator is authorized to use the dedicated read-only recovery role. Retrieve only the selected snapshot to encrypted, access-controlled storage outside the repository; verify its checksum without printing state. Do not test by applying a real snapshot in a disposable workspace.
+   - Never run Terraform operations against HCP Terraform and a replacement S3 backend concurrently. Disable the old execution path and backup scheduler, and confirm all in-flight runs are stopped before changing the active backend.
+   - A real cutover requires a separate, reviewed plan for the target backend and lock permissions. The backup snapshot prefix is not a live backend; use a distinct approved backend path and a separately authorized write role. The backup recovery role is read-only and cannot push state.
+   - Initialize only the approved replacement backend, push the reviewed snapshot if authorized, and run a read-only plan. Resume applies only after a second reviewer accepts any differences. Do not increment a state serial or overwrite a current state without a specific reviewed recovery decision.

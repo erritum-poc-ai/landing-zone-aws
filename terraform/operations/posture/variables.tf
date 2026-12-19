@@ -49,6 +49,24 @@ variable "hcp_token_kms_key_arn" {
   }
 }
 
+variable "backup_marker_role" {
+  description = "Optional log-archive cross-account role that reads only backup marker objects."
+  type        = string
+  default     = null
+}
+
+variable "backup_marker_bucket" {
+  description = "Optional log-archive bucket containing non-secret state-backup markers."
+  type        = string
+  default     = null
+}
+
+variable "backup_workspace_ids" {
+  description = "Optional expected workspace name to immutable ID mapping, matching the exporter."
+  type        = map(string)
+  default     = null
+}
+
 variable "lambda_reserved_concurrency" {
   description = "Optional reserved concurrency for accounts with quota headroom. Null uses the account's unreserved pool."
   type        = number
