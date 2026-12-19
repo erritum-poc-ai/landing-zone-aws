@@ -66,6 +66,10 @@ def handler(event, context):
         )
 
     scheduled = scheduled_run(event, os.environ["POSTURE_SCHEDULE_ARN"], now)
+    if not scheduled and isinstance(event, dict) and "schedule_arn" in event:
+        # Scheduler-shaped event that did not qualify: surface it rather than silently skip the heartbeat.
+        print("WARNING Scheduler event not recognised; no heartbeat recorded. Check the target input "
+              "uses literal <aws.scheduler.*> keywords and the invocation is under an hour old.")
     if scheduled:
         session.client("cloudwatch", config=CONFIG).put_metric_data(
             Namespace="LandingZone/Posture",
