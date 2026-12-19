@@ -38,6 +38,21 @@ schema_version: "1.0"
 org: "erritum-poc-ai"
 
 repos:
+  - repo: "stock-compare"
+    status: "active"
+    cloud: "aws"
+    owner: "@erritum-poc-ai/platform"
+    cost_centre: "platform-poc"
+    data_classification: "public"
+    primary_region: "ap-southeast-2"
+    environments:
+      - name: "dev"
+        onboarding_stage: "planned"
+        account_name: "erritum-stock-compare-dev"
+        tenant_id: "REPLACE_ME_ACCOUNT_ID"
+        workspace: "stock-compare-dev"
+        ssm_prefix: "/erritum/repos/stock-compare/dev"
+
   - repo: "example-payments-api"
     status: "EXAMPLE"
     cloud: "aws"

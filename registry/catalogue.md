@@ -4,12 +4,13 @@
 
 - **Organisation:** `erritum-poc-ai`
 - **Schema Version:** `1.0`
-- **Registered Repositories:** `2`
+- **Registered Repositories:** `3`
 
 ## Repository Summary
 
 | Repo | Status | Cloud | Owner | Cost Centre | Classification | Region | Environments |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| `stock-compare` | **active** | `aws` | `@erritum-poc-ai/platform` | `platform-poc` | `public` | `ap-southeast-2` | `dev` |
 | `example-payments-api` | **EXAMPLE** | `aws` | `@erritum-poc-ai/platform` | `REPLACE_ME_CC_PAYMENTS` | `confidential` | `ap-southeast-2` | `dev`, `staging`, `prod` |
 | `example-internal-portal` | **EXAMPLE** | `aws` | `@erritum-poc-ai/platform` | `REPLACE_ME_CC_PORTAL` | `internal` | `ap-southeast-2` | `dev`, `prod` |
 
@@ -17,6 +18,7 @@
 
 | Repo | Env | Onboarding stage | Account / Tenant Name | Account / Tenant ID | HCP Workspace | SSM Prefix |
 | --- | --- | --- | --- | --- | --- | --- |
+| `stock-compare` | `dev` | planned | `erritum-stock-compare-dev` | `REPLACE_ME_ACCOUNT_ID` | `stock-compare-dev` | `/erritum/repos/stock-compare/dev` |
 | `example-payments-api` | `dev` | — | `erritum-example-payments-api-dev` | `REPLACE_ME_ACCOUNT_ID` | `example-payments-api-dev` | `/erritum/repos/example-payments-api/dev` |
 | `example-payments-api` | `staging` | — | `erritum-example-payments-api-staging` | `REPLACE_ME_ACCOUNT_ID` | `example-payments-api-staging` | `/erritum/repos/example-payments-api/staging` |
 | `example-payments-api` | `prod` | — | `erritum-example-payments-api-prod` | `REPLACE_ME_ACCOUNT_ID` | `example-payments-api-prod` | `/erritum/repos/example-payments-api/prod` |
