@@ -15,10 +15,10 @@
 
 ## Environment & Workspace Map
 
-| Repo | Env | Account / Tenant Name | Account / Tenant ID | HCP Workspace | SSM Prefix |
-| --- | --- | --- | --- | --- | --- |
-| `example-payments-api` | `dev` | `erritum-example-payments-api-dev` | `REPLACE_ME_ACCOUNT_ID` | `example-payments-api-dev` | `/erritum/repos/example-payments-api/dev` |
-| `example-payments-api` | `staging` | `erritum-example-payments-api-staging` | `REPLACE_ME_ACCOUNT_ID` | `example-payments-api-staging` | `/erritum/repos/example-payments-api/staging` |
-| `example-payments-api` | `prod` | `erritum-example-payments-api-prod` | `REPLACE_ME_ACCOUNT_ID` | `example-payments-api-prod` | `/erritum/repos/example-payments-api/prod` |
-| `example-internal-portal` | `dev` | `erritum-example-internal-portal-dev` | `REPLACE_ME_ACCOUNT_ID` | `example-internal-portal-dev` | `/erritum/repos/example-internal-portal/dev` |
-| `example-internal-portal` | `prod` | `erritum-example-internal-portal-prod` | `REPLACE_ME_ACCOUNT_ID` | `example-internal-portal-prod` | `/erritum/repos/example-internal-portal/prod` |
+| Repo | Env | Onboarding stage | Account / Tenant Name | Account / Tenant ID | HCP Workspace | SSM Prefix |
+| --- | --- | --- | --- | --- | --- | --- |
+| `example-payments-api` | `dev` | — | `erritum-example-payments-api-dev` | `REPLACE_ME_ACCOUNT_ID` | `example-payments-api-dev` | `/erritum/repos/example-payments-api/dev` |
+| `example-payments-api` | `staging` | — | `erritum-example-payments-api-staging` | `REPLACE_ME_ACCOUNT_ID` | `example-payments-api-staging` | `/erritum/repos/example-payments-api/staging` |
+| `example-payments-api` | `prod` | — | `erritum-example-payments-api-prod` | `REPLACE_ME_ACCOUNT_ID` | `example-payments-api-prod` | `/erritum/repos/example-payments-api/prod` |
+| `example-internal-portal` | `dev` | — | `erritum-example-internal-portal-dev` | `REPLACE_ME_ACCOUNT_ID` | `example-internal-portal-dev` | `/erritum/repos/example-internal-portal/dev` |
+| `example-internal-portal` | `prod` | — | `erritum-example-internal-portal-prod` | `REPLACE_ME_ACCOUNT_ID` | `example-internal-portal-prod` | `/erritum/repos/example-internal-portal/prod` |

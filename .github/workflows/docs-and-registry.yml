@@ -20,6 +20,9 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Test registry and workload membership checks
+        run: python3 -m unittest discover -s registry/scripts
+
       - name: Verify registry/catalogue.md is up-to-date
         run: python3 registry/scripts/render_catalogue.py --check
 

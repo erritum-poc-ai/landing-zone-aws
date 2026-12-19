@@ -89,6 +89,7 @@ Service icons from the [AWS Architecture Icons library](https://aws.amazon.com/a
 - [Landing Zone Architecture Design Doc](docs/architecture.md)
 - [IaC & FinOps Tagging Standard](docs/tagging-standard.md)
 - [Architecture Decision Records (ADRs) & AWS-vs-Google Conflict Log](docs/decisions/README.md)
+- [Workload Migration and Landing Zone Membership](docs/workload-migration.md)
 - [App Repo Onboarding Guide (Developer-facing)](docs/onboarding-a-repo.md)
 - [Runbooks](docs/runbooks/):
   - [Bootstrap & State Migration](docs/runbooks/bootstrap.md)
