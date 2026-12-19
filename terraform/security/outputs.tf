@@ -18,6 +18,11 @@ output "config_aggregator_arn" {
   value       = aws_config_configuration_aggregator.org.arn
 }
 
+output "audit_config_delivery_bucket" {
+  description = "Audit-account S3 bucket receiving AWS Config history."
+  value       = aws_s3_bucket.audit_config.id
+}
+
 output "guardduty_detector_id" {
   description = "GuardDuty detector ID in erritum-audit (null if disabled)."
   value       = var.enable_guardduty ? aws_guardduty_detector.audit[0].id : null

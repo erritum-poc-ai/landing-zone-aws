@@ -1,0 +1,66 @@
+mock_provider "aws" {
+  mock_data "aws_iam_policy_document" {
+    defaults = { json = "{}" }
+  }
+}
+
+mock_provider "aws" {
+  alias = "audit"
+  mock_resource "aws_s3_bucket" {
+    defaults = { arn = "arn:aws:s3:::example-audit-config", id = "example-audit-config", bucket = "example-audit-config" }
+  }
+}
+
+mock_provider "aws" {
+  alias = "log_archive"
+}
+
+override_data {
+  target = data.terraform_remote_state.org
+  values = {
+    outputs = {
+      organization_id       = "o-example123"
+      management_account_id = "111111111111"
+      core_account_ids = {
+        audit       = "333333333333"
+        log_archive = "222222222222"
+      }
+    }
+  }
+}
+
+run "audit_config_recorder" {
+  command = plan
+
+  assert {
+    condition     = aws_config_configuration_recorder.audit.recording_mode[0].recording_frequency == "CONTINUOUS"
+    error_message = "The audit recorder must use continuous recording."
+  }
+
+  assert {
+    condition = (
+      !aws_config_configuration_recorder.audit.recording_group[0].all_supported &&
+      aws_config_configuration_recorder.audit.recording_group[0].recording_strategy[0].use_only == "INCLUSION_BY_RESOURCE_TYPES" &&
+      alltrue([for t in ["AWS::IAM::User", "AWS::IAM::Role", "AWS::IAM::Policy", "AWS::IAM::Group", "AWS::EC2::SecurityGroup", "AWS::S3::Bucket"] : contains(aws_config_configuration_recorder.audit.recording_group[0].resource_types, t)]) &&
+      !contains(aws_config_configuration_recorder.audit.recording_group[0].resource_types, "AWS::Config::ResourceCompliance")
+    )
+    error_message = "The recorder must use the scoped CSPM list, including IAM and excluding ResourceCompliance."
+  }
+
+  assert {
+    condition     = aws_config_configuration_recorder_status.audit.is_enabled
+    error_message = "The recorder should start after its delivery channel exists."
+  }
+
+  assert {
+    condition = (
+      aws_s3_bucket_public_access_block.audit_config.block_public_acls &&
+      aws_s3_bucket_public_access_block.audit_config.block_public_policy &&
+      aws_s3_bucket_public_access_block.audit_config.ignore_public_acls &&
+      aws_s3_bucket_public_access_block.audit_config.restrict_public_buckets &&
+      aws_s3_bucket_versioning.audit_config.versioning_configuration[0].status == "Enabled" &&
+      one(one(aws_s3_bucket_server_side_encryption_configuration.audit_config.rule).apply_server_side_encryption_by_default).sse_algorithm == "AES256"
+    )
+    error_message = "Config delivery must use a private, versioned and encrypted bucket."
+  }
+}
