@@ -2,7 +2,7 @@ import "tfplan/v2" as tfplan
 import "tfconfig/v2" as tfconfig
 import "strings"
 
-allowed_regions = ["ap-southeast-2", "ap-southeast-4"]
+allowed_regions = ["ap-southeast-2"]
 
 violations = []
 
@@ -21,6 +21,12 @@ for tfplan.resource_changes as address, rc {
       region_val = rc.change.after.region else null
       if region_val is not null and region_val != "" and region_val not in allowed_regions {
         append(violations, address + " targets disallowed region: " + string(region_val))
+      }
+      if rc.type == "aws_account_region" {
+        opt_in_region = rc.change.after.region_name else null
+        if opt_in_region is not null and opt_in_region not in allowed_regions {
+          append(violations, address + " targets disallowed account Region opt-in: " + string(opt_in_region))
+        }
       }
     }
   }

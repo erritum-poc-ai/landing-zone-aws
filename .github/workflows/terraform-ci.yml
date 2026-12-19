@@ -71,6 +71,10 @@ jobs:
         working-directory: ${{ matrix.dir }}
         run: terraform test -no-color
 
+      - name: Test account vending and verify exact mocked migration actions
+        if: matrix.dir == 'terraform/modules/account-vending'
+        run: python3 terraform/modules/account-vending/tests/check_migration_plan.py
+
       - name: Setup TFLint
         uses: terraform-linters/setup-tflint@v6
         with:
@@ -116,6 +120,12 @@ jobs:
         uses: open-policy-agent/setup-opa@v2
         with:
           version: latest
+
+      - name: Check Region boundary and policy fixtures
+        run: |
+          python3 policies/sync_region_boundary.py --check
+          python3 -m unittest discover -s policies -p 'test_*.py'
+          opa test policies/opa/
 
       - name: Check OPA Rego policy syntax
         run: opa check --strict policies/opa/

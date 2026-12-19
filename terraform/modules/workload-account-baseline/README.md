@@ -19,6 +19,9 @@ module "abs_explorer_prod_baseline" {
   cost_centre         = "cc-abs-explorer"
   data_classification = "public"
   expected_account_id = "123456789012"
+  # Both values must match the reviewed platform Region boundary and provider.
+  selected_region = "ap-southeast-2"
+  primary_region  = "ap-southeast-2"
 
   hcp_project              = "erritum-workloads"
   enable_plan_apply_split  = true

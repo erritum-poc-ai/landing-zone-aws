@@ -9,7 +9,7 @@
 1. All Gate 0 blocking & live placeholders in [`docs/inputs-and-prerequisites.md`](../inputs-and-prerequisites.md) are supplied via HCP Terraform Workspace Variables or git-ignored `*.tfvars` (because this repo is public, real AWS Account IDs and personal emails are kept out of committed Git files).
    - **Post-activation note:** Because this Organization was created via **Activate advanced AWS features**:
      1. Before the first apply of `terraform/org/`, import the existing AWS Organization (`terraform import aws_organizations_organization.this <org-id>`) instead of calling `CreateOrganization`.
-     2. Review AWS's pre-attached `AdvancedModeRegionRestrictionSecurityControlPolicy` in AWS Organizations if you later need `ap-southeast-4` (Melbourne) alongside `ap-southeast-2`.
+     2. Review AWS-managed Region restrictions and the [selected Region boundary](region-boundary-migration.md); do not enable another Region for this project.
      3. Before the first apply of `terraform/identity/`, verify which region your AWS-created IAM Identity Center instance / `Identity Delegated Admin` account uses (`aws sso-admin list-instances` in `us-east-1` and `ap-southeast-2`).
 2. AWS Management Account exists with root MFA enabled, billing/tax configured, and alternate contacts set.
 3. Operator workstation has Terraform `1.17.x`, AWS CLI v2, and an **encrypted local disk** (BitLocker / FileVault).

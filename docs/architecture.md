@@ -3,7 +3,7 @@
 - **Status:** Phase 1 Approved (POC-scoped, production-shaped)
 - **Owner:** Platform Team (`@erritum-poc-ai/platform`)
 - **Guidance Posture:** **AWS-first, Google-informed where non-conflicting** (see [AWS-vs-Google Conflict Log](decisions/README.md#aws-vs-google-conflict-log))
-- **Primary Region:** `ap-southeast-2` (Sydney) | **Allowed Regions:** `ap-southeast-2`, `ap-southeast-4` (Melbourne, opt-in)
+- **Selected Region:** `ap-southeast-2` (Sydney). The reviewed Region boundary is in [`policies/region-boundary.json`](../policies/region-boundary.json). The repository proposes narrowing the historical SCP ceiling; verify deployed policy and project-managed restrictions before assuming it is effective.
 
 ---
 
@@ -13,7 +13,7 @@ The `erritum-poc-ai` GitHub organisation will host multiple application reposito
 
 1. Teams create ad-hoc AWS accounts or share a single account, widening blast radius across repos and environments.
 2. Static AWS access keys proliferate across GitHub Secrets and developer laptops.
-3. Audit logs, tagging, region residency (`ap-southeast-2` / `ap-southeast-4`), and security findings are inconsistent or missing.
+3. Audit logs, tagging, Region residency and security findings are inconsistent or missing.
 4. No central inventory answers *"which repos own which AWS accounts, workspaces, and resources?"*
 
 `landing-zone-aws` provides the shared AWS multi-account foundation, guardrails, identity baseline, and central registry — while keeping application infrastructure decentralised inside each application repository.
@@ -60,8 +60,9 @@ Root (r-xxxx)
 └── Sandbox OU                    # Short-lived experimentation accounts (stricter budget/cleanup)
 ```
 
-### Opt-in Region Handling (`ap-southeast-4`)
-`ap-southeast-4` (Melbourne) is an AWS opt-in region. Per AWS STS behaviour, cross-account `AssumeRole` into an opt-in region requires the **target account** to have `ap-southeast-4` enabled (via AWS Account Management API / `aws_account_region` or Console) and regional STS endpoints (`https://sts.ap-southeast-4.amazonaws.com`). Both `ap-southeast-2` and `ap-southeast-4` are permitted by the region-restriction SCP; `ap-southeast-2` is the default primary region for all foundation resources.
+### Selected Region and opt-in handling
+
+The region-boundary file describes one approved Region. Account opt-in is a separate operation and does not grant deployment permission. The new AWS experience does not authorize cross-Region deployments or replication. [`region-boundary-migration.md`](runbooks/region-boundary-migration.md) documents the legacy opt-in address, migration safeguards and differences between intended policy and live state.
 
 ---
 
@@ -86,7 +87,7 @@ Root (r-xxxx)
 
 1. **Preventive (AWS Organizations SCPs — attached to member OUs, never effective on Management Account):**
    - `erritum-baseline-guardrails`: denies `organizations:LeaveOrganization`, disabling/deleting CloudTrail/Config/GuardDuty/Security Hub/Inspector/S3 Public Access Block, root user actions in member accounts, and `iam:CreateUser` / `iam:CreateAccessKey`.
-   - `erritum-region-restriction`: denies regional actions outside `["ap-southeast-2", "ap-southeast-4"]` with AWS-standard global-service `NotAction` exemptions.
+   - `erritum-region-restriction`: the repository proposes denying regional actions outside the selected Region, retaining the existing global-service `NotAction` exemptions. Verify the actual deployed SCP and AWS-managed controls; exemptions are not authorization.
 2. **Preventive (AWS Tag Policies + Plan-time OPA/Sentinel):**
    - AWS Tag Policies enforce canonical casing and allowed values (`environment` in `dev|staging|prod|sandbox`, `managed-by=terraform`, `org=erritum-poc-ai`, `data-classification` in `public|internal|confidential|restricted`).
    - OPA (`.rego`, run in CI via `conftest` and/or HCP Terraform) and Sentinel (`.sentinel`, fits within HCP Free tier's 1 policy set / 5 policies cap) enforce **mandatory presence** of all 7 tags plus no public S3, no `0.0.0.0/0` SG ingress, allowed regions only, and no static IAM keys.
@@ -148,7 +149,7 @@ Applying Google SRE Workbook practices (non-conflicting with AWS):
 - **Tag-based cost allocation:** Activate `org`, `repo`, `owner`, `environment`, and `cost-centre` as AWS Cost Allocation Tags in Billing Console so spend breaks down cleanly by repo and cost centre.
 
 ### 8.3 Centralised Backup Baseline
-- **Design:** Enable AWS Organizations Backup Policies (`BACKUP_POLICY`) and attach a baseline backup plan to `Workloads/prod` (daily snapshots, 30-day retention, encrypted with KMS, cross-AZ; optional cross-region copy `ap-southeast-2` -> `ap-southeast-4` for Tier-1 prod workloads, keeping data strictly inside Australia).
+- **Design:** Evaluate a baseline backup plan for `Workloads/prod` (daily snapshots, 30-day retention, encrypted with KMS, within the selected Region). Cross-Region copies are not available under this project's current constraints.
 - **POC stance:** Disabled in Phase 1 to avoid unnecessary snapshot storage charges on ephemeral POC resources; enable when the first stateful `prod` workload is onboarded.
 
 ---

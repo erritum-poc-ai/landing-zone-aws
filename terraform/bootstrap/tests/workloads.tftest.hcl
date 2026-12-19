@@ -111,9 +111,29 @@ run "workload_workspaces_wire_oidc_isolation_and_backup_access" {
   }
 
   assert {
+    condition     = tfe_variable.workload_aws_region["abs-explorer-dev"].value == "ap-southeast-2"
+    error_message = "The existing Sydney workspace must inherit the reviewed Region."
+  }
+
+  assert {
     condition     = length(tfe_team_access.state_backup_reader) == 10 && contains(keys(tfe_team_access.state_backup_reader), "abs-explorer-prod") && contains(keys(tfe_team_access.state_backup_reader), "abs-explorer-dev")
     error_message = "Onboarded workload workspaces must automatically receive read-only state-backup-readers grants."
   }
+}
+
+run "workload_other_region_is_rejected" {
+  command = plan
+  variables {
+    workload_workspaces = {
+      "sample-dev" = {
+        repo           = "sample"
+        environment    = "dev"
+        apply_role_arn = "arn:aws:iam::333333333333:role/example"
+        primary_region = "ap-southeast-4"
+      }
+    }
+  }
+  expect_failures = [var.workload_workspaces]
 }
 
 run "workload_vcs_requires_installation" {

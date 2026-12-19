@@ -25,7 +25,7 @@ Create four top-level OUs under the AWS Organization Root:
 
 ### 3. Operational Guardrails Verified Against AWS Behaviour
 - **Account offboarding order:** Per AWS Organizations behaviour, a suspended/closed account cannot be removed from an organisation until permanently closed (~90 days). Always remove/offboard cleanly following AWS docs rather than closing abruptly.
-- **Opt-in region (`ap-southeast-4`):** Because `ap-southeast-4` (Melbourne) is an opt-in AWS region alongside primary `ap-southeast-2` (Sydney), cross-account `AssumeRole` into `ap-southeast-4` requires the **target account** to enable `ap-southeast-4`. Our `account-vending` module documents enabling `ap-southeast-4` per account via AWS Account Management (`aws_account_region` / Console) before deploying Melbourne resources.
+- **Selected Region:** The earlier two-Region proposal is superseded for this project by the [Region boundary migration runbook](../runbooks/region-boundary-migration.md). A future approved selected Region can be described generically; Region opt-in is distinct from authorization, and cross-Region deployment is not allowed in this AWS experience. Preserve existing Region state and review the exact plan before any migration.
 - **Management Account discipline:** SCPs do **not** apply to the AWS Management Account. Therefore, the Management Account hosts **zero** application workloads and zero human IAM users — only Organizations, Identity Center administration, and billing.
 
 ## Alternatives Considered

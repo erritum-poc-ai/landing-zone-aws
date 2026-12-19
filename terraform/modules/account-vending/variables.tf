@@ -30,10 +30,37 @@ variable "close_on_deletion" {
   default     = false
 }
 
+variable "selected_region" {
+  description = "The explicitly approved selected Region of this AWS project."
+  type        = string
+  default     = "ap-southeast-2"
+  validation {
+    condition     = can(regex("^[a-z][a-z0-9]*(-[a-z0-9]+)+-[0-9]+$", var.selected_region))
+    error_message = "selected_region must be an AWS Region code."
+  }
+}
+
+variable "opt_in_regions" {
+  description = "Optional account Region opt-in, separate from deployment authorization. Only the selected Region is permitted."
+  type        = set(string)
+  default     = []
+  nullable    = false
+  validation {
+    condition     = alltrue([for region in var.opt_in_regions : region == var.selected_region])
+    error_message = "An account Region opt-in may only target the approved selected Region."
+  }
+}
+
 variable "enable_melbourne_region" {
-  description = "Enable the ap-southeast-4 (Melbourne) opt-in region on this member account."
+  description = "Deprecated: use opt_in_regions. Kept for compatible migration of existing managed opt-ins."
   type        = bool
   default     = false
+  nullable    = false
+
+  validation {
+    condition     = !var.enable_melbourne_region || var.selected_region == "ap-southeast-4"
+    error_message = "The legacy opt-in can only be used if ap-southeast-4 is already the approved selected Region."
+  }
 }
 
 variable "repo" {

@@ -24,7 +24,7 @@ locals {
       }
       "${key}/primary_region" = {
         name  = "/${var.naming_prefix}/repos/${cfg.repo}/${cfg.environment}/primary_region"
-        value = var.primary_region
+        value = local.selected_region
         desc  = "Primary AWS region for ${cfg.repo} (${cfg.environment})."
       }
       "${key}/shared_vpc_id" = {
