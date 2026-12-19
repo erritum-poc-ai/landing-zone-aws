@@ -64,6 +64,12 @@ variable "enable_networking_workspace" {
   default     = false
 }
 
+variable "state_backup_vcs_enabled" {
+  description = "Connect the backup workspace to Git only after its scoped OIDC roles and variables are ready."
+  type        = bool
+  default     = false
+}
+
 variable "notification_user_ids" {
   description = "HCP Terraform user IDs (user-xxxx) that receive workspace run emails across the HCP organisation. Set in the bootstrap workspace, not in Git. An empty list disables these managed notifications."
   type        = list(string)
