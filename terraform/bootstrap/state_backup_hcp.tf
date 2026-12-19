@@ -83,7 +83,8 @@ resource "tfe_team" "state_backup_reader" {
 locals {
   backup_read_workspace_ids = var.manage_hcp_workspaces ? merge(
     { for name, workspace in data.tfe_workspace.backup_source : name => workspace.id },
-    { "erritum-lz-state-backup" = tfe_workspace.state_backup[0].id }
+    { "erritum-lz-state-backup" = tfe_workspace.state_backup[0].id },
+    { for name, workspace in tfe_workspace.workloads : name => workspace.id }
   ) : {}
 }
 

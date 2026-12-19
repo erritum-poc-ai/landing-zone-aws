@@ -99,3 +99,61 @@ variable "github_repo_identifier" {
   type        = string
   default     = "erritum-poc-ai/landing-zone-aws"
 }
+
+variable "github_org" {
+  description = "GitHub organisation slug owning onboarded application repositories."
+  type        = string
+  default     = "erritum-poc-ai"
+}
+
+variable "hcp_workloads_project_name" {
+  description = "HCP Terraform project name grouping all application workload workspaces (separate from landing-zone-aws)."
+  type        = string
+  default     = "erritum-workloads"
+}
+
+variable "create_workloads_project" {
+  description = "Explicitly create the erritum-workloads HCP project even before the first workload workspace is onboarded."
+  type        = bool
+  default     = false
+}
+
+variable "workload_workspaces" {
+  description = <<-EOT
+    Map of onboarded application workload HCP Terraform workspaces keyed by "<repo>-<env>".
+    Defaults to empty map so zero workload workspaces are provisioned during Phase 0.
+    Every workspace is placed in the erritum-workloads project with global_remote_state = false,
+    OIDC dynamic AWS credentials, and read-only state-backup-readers access.
+  EOT
+  type = map(object({
+    repo              = string
+    environment       = string
+    working_directory = optional(string, "infra")
+    primary_region    = optional(string, "ap-southeast-2")
+    apply_role_arn    = string
+    plan_role_arn     = optional(string, null)
+    auto_apply        = optional(bool, false)
+    vcs_enabled       = optional(bool, false)
+    vcs_branch        = optional(string, "main")
+  }))
+  default = {}
+
+  validation {
+    condition = alltrue([
+      for k, v in var.workload_workspaces :
+      k == "${v.repo}-${v.environment}" &&
+      can(regex("^[a-z0-9][a-z0-9-]*$", v.repo)) &&
+      contains(["dev", "staging", "prod", "sandbox"], v.environment) &&
+      contains(["ap-southeast-2", "ap-southeast-4"], v.primary_region)
+    ])
+    error_message = "Each workload_workspaces entry must use key '<repo>-<env>', a valid repo slug, environment in dev|staging|prod|sandbox, and an allowed Australian region."
+  }
+
+  validation {
+    condition = alltrue([
+      for k, v in var.workload_workspaces :
+      v.environment != "prod" || (v.plan_role_arn != null && v.auto_apply == false)
+    ])
+    error_message = "Production workload workspaces must supply a dedicated read-only plan_role_arn and set auto_apply = false."
+  }
+}

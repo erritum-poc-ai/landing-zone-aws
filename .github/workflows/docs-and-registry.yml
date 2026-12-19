@@ -32,7 +32,7 @@ jobs:
       - name: Render module docs check
         uses: terraform-docs/gh-actions@v1.4.1
         with:
-          working-dir: terraform/modules/account-vending,terraform/modules/workspace-iam-role
+          working-dir: terraform/modules/account-vending,terraform/modules/workload-account-baseline,terraform/modules/workspace-iam-role
           output-file: README.md
           output-method: inject
           git-push: "false"

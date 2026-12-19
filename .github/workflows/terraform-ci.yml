@@ -43,6 +43,7 @@ jobs:
           - terraform/operations/posture-reader
           - terraform/operations/state-backup
           - terraform/modules/account-vending
+          - terraform/modules/workload-account-baseline
           - terraform/modules/workspace-iam-role
           - examples/app-repo-consumer
     steps:
@@ -66,7 +67,7 @@ jobs:
         run: terraform validate
 
       - name: Test Terraform using mock providers
-        if: startsWith(matrix.dir, 'terraform/operations/posture') || matrix.dir == 'terraform/operations/state-backup' || matrix.dir == 'terraform/security' || matrix.dir == 'terraform/bootstrap'
+        if: startsWith(matrix.dir, 'terraform/operations/posture') || matrix.dir == 'terraform/operations/state-backup' || matrix.dir == 'terraform/security' || matrix.dir == 'terraform/bootstrap' || matrix.dir == 'terraform/modules/workload-account-baseline'
         working-directory: ${{ matrix.dir }}
         run: terraform test -no-color
 

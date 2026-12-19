@@ -1,9 +1,13 @@
 # ==============================================================================
-# SSM Parameter Store Publication for Application Repos
+# SSM Parameter Store Publication for Application Repos (Central Mirror)
 # ==============================================================================
 # Application repos MUST NOT read landing-zone Terraform remote state directly
-# (see ADR 0002). Instead, this layer publishes the exact values each app repo
-# needs under /<prefix>/repos/<repo>/<env>/* (mirrored in registry/repos.yaml).
+# (see ADR 0002). This layer publishes a central platform directory mirror in
+# the Management Account under /<prefix>/repos/<repo>/<env>/* (matching
+# registry/repos.yaml). Because SSM Parameter Store is account-local, each
+# workload member account receives its own local copy under the same path via
+# `terraform/modules/workload-account-baseline/` so application workspaces read
+# locally without cross-account reads against the Management Account.
 
 locals {
   ssm_params = merge([

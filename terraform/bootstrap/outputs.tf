@@ -29,3 +29,13 @@ output "hcp_workspace_ids" {
   description = "Created HCP Terraform workspace IDs (empty if manage_hcp_workspaces is false)."
   value       = { for k, ws in tfe_workspace.layers : k => ws.id }
 }
+
+output "hcp_workloads_project_id" {
+  description = "Created HCP Terraform workloads project ID (null until workloads project is enabled or populated)."
+  value       = length(tfe_project.workloads) > 0 ? tfe_project.workloads[0].id : null
+}
+
+output "workload_hcp_workspace_ids" {
+  description = "Created application workload HCP Terraform workspace IDs keyed by '<repo>-<env>'."
+  value       = { for k, ws in tfe_workspace.workloads : k => ws.id }
+}

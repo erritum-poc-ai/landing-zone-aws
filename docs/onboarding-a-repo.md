@@ -31,18 +31,25 @@ Create a branch in `erritum-poc-ai/landing-zone-aws` and update:
 3. **`terraform/org/`** — add your repo + requested environments to the `workload_accounts` input map (platform team assists during PR review).
 4. Open a PR for `@erritum-poc-ai/platform` review.
 
-### Step 2: Platform Team Applies Account Vending, OIDC Role & SSM Publication
+### Step 2: Platform Team Applies Account Vending, Account Baseline & HCP Workspace Vending
 Once your PR merges:
-- `erritum-lz-org` vends your AWS account(s) and publishes SSM parameters under `/erritum/repos/<repo>/<env>/*`:
-  - `/erritum/repos/<repo>/<env>/account_id`
-  - `/erritum/repos/<repo>/<env>/deploy_role_arn`
-  - `/erritum/repos/<repo>/<env>/primary_region`
-  - `/erritum/repos/<repo>/<env>/shared_vpc_id` *(Phase 2 — `"none"` in Phase 1)*
-- The platform operator configures the HCP OIDC provider + workspace IAM role in each new account and creates your `<repo>-<env>` HCP Terraform workspaces with:
+- `erritum-lz-org` vends your AWS account(s) in the matching `Workloads/<env>` OU and `erritum-lz-identity` assigns IAM Identity Center access.
+- The platform operator applies [`terraform/modules/workload-account-baseline/`](../terraform/modules/workload-account-baseline/) inside each new member account to provision:
+  - The HCP Terraform OIDC provider + workspace-scoped IAM role(s) (split `plan` + `apply` roles mandatory for `prod`).
+  - Optional GitHub Actions OIDC provider + environment-pinned artifact-deploy role (if your repo deploys build artifacts from GitHub Actions without static keys).
+  - Account-level S3 Public Access Block (all 4 flags `true`).
+  - **Account-local** SSM Parameter Store entries under `/erritum/repos/<repo>/<env>/*`:
+    - `/erritum/repos/<repo>/<env>/account_id`
+    - `/erritum/repos/<repo>/<env>/deploy_role_arn`
+    - `/erritum/repos/<repo>/<env>/plan_role_arn` *(when split roles are enabled)*
+    - `/erritum/repos/<repo>/<env>/primary_region`
+    - `/erritum/repos/<repo>/<env>/shared_vpc_id` *(Phase 2 — `"none"` in Phase 1)*
+    - `/erritum/repos/<repo>/<env>/github_deploy_role_arn` *(when GitHub OIDC is enabled)*
+- `erritum-lz-bootstrap` (`terraform/bootstrap/workloads.tf`) provisions your `<repo>-<env>` HCP Terraform workspace(s) inside the `erritum-workloads` project with:
   - `TFC_AWS_PROVIDER_AUTH = "true"`
   - `TFC_AWS_RUN_ROLE_ARN` (or split `TFC_AWS_PLAN_ROLE_ARN` + `TFC_AWS_APPLY_ROLE_ARN` for `prod`)
   - `AWS_REGION = "ap-southeast-2"`
-  - Team access scoped to your repo owners (state pull restricted to platform admins + your team).
+  - `global_remote_state = false`, `auto_apply = false` on `prod`, `platform-run-alerts`, and read-only `state-backup-readers` enrollment.
 
 ### Step 3: Add Terraform Scaffold to Your Application Repo
 Copy [`examples/app-repo-consumer/`](../examples/app-repo-consumer/) into `infra/` in your application repository and update:
