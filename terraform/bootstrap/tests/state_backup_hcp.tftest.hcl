@@ -94,6 +94,20 @@ run "state_backup_control_plane_is_staged_safely" {
   }
 }
 
+run "approval_inbox_has_only_run_read_access" {
+  command = plan
+
+  assert {
+    condition = tfe_team.approval_inbox[0].visibility == "secret" && !tfe_team.approval_inbox[0].allow_member_token_management && alltrue([
+      for access in tfe_team_access.approval_inbox :
+      access.permissions[0].runs == "read" && access.permissions[0].state_versions == "none" &&
+      access.permissions[0].variables == "none" && !access.permissions[0].workspace_locking &&
+      !access.permissions[0].run_tasks && !access.permissions[0].policy_overrides
+    ]) && toset(keys(tfe_team_access.approval_inbox)) == toset(keys(tfe_team_access.state_backup_reader))
+    error_message = "Approval inbox access must be scoped to run reads in each managed workspace."
+  }
+}
+
 run "vcs_requires_an_installation" {
   command = plan
   variables {
