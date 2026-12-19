@@ -140,6 +140,7 @@ data "aws_iam_policy_document" "org_apply" {
       "ssm:DeleteParameter",
       "ssm:GetParameter",
       "ssm:GetParameters",
+      "ssm:DescribeParameters",
       "ssm:AddTagsToResource",
       "ssm:RemoveTagsFromResource",
       "ssm:ListTagsForResource"
