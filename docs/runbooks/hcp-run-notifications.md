@@ -4,6 +4,8 @@ Project-level notifications are not available to the HCP Terraform organisation 
 
 The alerts cover **Pending apply approval**, **Run errored**, and **Completed**. A completed run is not necessarily an infrastructure apply; open the run link and look for **Applied** to confirm changes were applied. Notifications do not grant apply permissions or change the approval process.
 
+For a private, read-only alternative to checking approval emails, see the [T3 approval inbox](hcp-approval-inbox.md). Approvals still happen in HCP Terraform.
+
 ## Enable and verify
 
 1. In `erritum-lz-bootstrap` → **Variables**, set `notification_user_ids` as an **HCL Terraform variable**. Enter a list of approved HCP Terraform user IDs (for example, `["user-Example123"]`). Do not commit real IDs or tokens. Clearing this list after rollout plans to remove the managed alerts.
