@@ -122,6 +122,7 @@ resource "aws_iam_service_linked_role" "audit_config" {
 }
 
 resource "aws_s3_bucket" "audit_config" {
+  # checkov:skip=CKV_AWS_145:SSE-S3 encrypts the audit-only delivery bucket without a separate customer-managed KMS key charge.
   # checkov:skip=CKV_AWS_18:Dedicated access-log destination deferred for this POC; CloudTrail management events are already recorded.
   # checkov:skip=CKV_AWS_144:Single-region audit scope; cross-region replication is not permitted.
   # checkov:skip=CKV2_AWS_62:No event-driven consumer is required for Config delivery history.
@@ -149,7 +150,6 @@ resource "aws_s3_bucket_versioning" "audit_config" {
 }
 
 resource "aws_s3_bucket_server_side_encryption_configuration" "audit_config" {
-  # checkov:skip=CKV_AWS_145:SSE-S3 encrypts the audit-only delivery bucket without a separate KMS key charge.
   provider = aws.audit
   bucket   = aws_s3_bucket.audit_config.id
 
@@ -256,6 +256,7 @@ resource "aws_s3_bucket_policy" "audit_config" {
 }
 
 resource "aws_config_configuration_recorder" "audit" {
+  # checkov:skip=CKV2_AWS_48:Record the explicitly scoped CSPM standards resource types instead of all current and future resources; review the list when controls change.
   provider = aws.audit
   name     = "${var.naming_prefix}-audit-cspm"
   role_arn = aws_iam_service_linked_role.audit_config.arn
@@ -285,6 +286,7 @@ resource "aws_config_delivery_channel" "audit" {
 }
 
 resource "aws_config_configuration_recorder_status" "audit" {
+  # checkov:skip=CKV2_AWS_45:The recorder is enabled but intentionally records only the approved CSPM resource types, not all supported resources.
   provider   = aws.audit
   name       = aws_config_configuration_recorder.audit.name
   is_enabled = true
