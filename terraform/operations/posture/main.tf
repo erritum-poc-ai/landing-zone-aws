@@ -121,7 +121,7 @@ resource "aws_scheduler_schedule" "daily" {
   # checkov:skip=CKV_AWS_297:Scheduler payload is only the schedule ARN, timestamp and execution ID; default service encryption suffices. No secrets in payload.
   name                         = "daily"
   group_name                   = aws_scheduler_schedule_group.checker.name
-  schedule_expression          = "cron(17 10 * * ? *)"
+  schedule_expression          = "cron(55 15 * * ? *)"
   schedule_expression_timezone = "Australia/Sydney"
   state                        = var.schedule_enabled ? "ENABLED" : "DISABLED"
 
