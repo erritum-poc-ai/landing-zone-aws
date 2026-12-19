@@ -6,7 +6,7 @@ workload_accounts = {
     repo                = "stock-compare"
     environment         = "dev"
     owner               = "@erritum-poc-ai/platform"
-    cost_centre         = "platform-poc"
+    cost_centre         = "cc-stock-compare"
     data_classification = "public"
     shared_vpc_id       = "none"
   }

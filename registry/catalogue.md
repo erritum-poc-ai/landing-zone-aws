@@ -10,7 +10,7 @@
 
 | Repo | Status | Cloud | Owner | Cost Centre | Classification | Region | Environments |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `stock-compare` | **active** | `aws` | `@erritum-poc-ai/platform` | `platform-poc` | `public` | `ap-southeast-2` | `dev` |
+| `stock-compare` | **active** | `aws` | `@erritum-poc-ai/platform` | `cc-stock-compare` | `public` | `ap-southeast-2` | `dev` |
 | `example-payments-api` | **EXAMPLE** | `aws` | `@erritum-poc-ai/platform` | `REPLACE_ME_CC_PAYMENTS` | `confidential` | `ap-southeast-2` | `dev`, `staging`, `prod` |
 | `example-internal-portal` | **EXAMPLE** | `aws` | `@erritum-poc-ai/platform` | `REPLACE_ME_CC_PORTAL` | `internal` | `ap-southeast-2` | `dev`, `prod` |
 
