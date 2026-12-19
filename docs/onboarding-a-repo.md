@@ -23,7 +23,7 @@ For each requested environment (e.g. `dev`, `staging`, `prod` — where **`prod`
 ### Step 1: Open an Onboarding PR in `landing-zone-aws`
 Create a branch in `erritum-poc-ai/landing-zone-aws` and update:
 
-1. **`registry/repos.yaml`** — add your repo entry (copy the structure of an `EXAMPLE` entry, set `status: active`, and fill in `repo`, `owner`, `environments`, `cost_centre`, `data_classification`, `cloud: aws`).
+1. Register the workload using the [membership and migration standard](workload-migration.md). For public-safe entries in `registry/repos.yaml`, set `status: active` and add an `onboarding_stage` to each environment. Keep real account IDs and private repo entries in the authorized private inventory.
 2. **Re-render the catalogue** locally (or let CI check it):
    ```bash
    python3 registry/scripts/render_catalogue.py
@@ -52,7 +52,7 @@ Once your PR merges:
   - `global_remote_state = false`, `auto_apply = false` on `prod`, `platform-run-alerts`, and read-only `state-backup-readers` enrollment.
 
 ### Step 3: Add Terraform Scaffold to Your Application Repo
-Copy [`examples/app-repo-consumer/`](../examples/app-repo-consumer/) into `infra/` in your application repository and update:
+Add `.landing-zone.json` and an **AWS landing zone** README section using the [membership guide](workload-migration.md). Copy the Terraform files from [`examples/app-repo-consumer/`](../examples/app-repo-consumer/) into `infra/` and update:
 
 1. **`infra/versions.tf`** — set your HCP Terraform `organization` and `workspaces { name = "<repo>-dev" }` (or workspace tags per environment).
 2. **`infra/providers.tf`** — keep `default_tags` populated with all **7 mandatory tags** (see full [IaC & FinOps Tagging Standard](tagging-standard.md)):
@@ -70,9 +70,10 @@ Open a test PR in your application repo:
 - GitHub Actions runs `terraform fmt -check`, `terraform validate`, `tflint`, and policy checks.
 - HCP Terraform runs a **speculative plan** using OIDC dynamic credentials and posts the result on your PR.
 - Policies verify all 7 mandatory tags, Australia-only regions (`ap-southeast-2` / `ap-southeast-4`), no public S3, no `0.0.0.0/0` ingress, and no static IAM keys.
-- Peer review -> merge to `main` -> HCP Terraform applies automatically (or with manual apply confirmation on `prod`).
+- Peer review → merge to `main` → review the HCP plan and manually confirm the apply. Do not mark an environment `live` until its deployment and operational checks are verified.
 
 ---
 
-## Need Opt-in Region `ap-southeast-4` (Melbourne)?
-If your workload deploys resources in `ap-southeast-4`, mention it in your Step 1 onboarding PR so the platform team enables the `ap-southeast-4` opt-in region on your vended AWS account(s) before your first apply.
+## Selected Region
+
+This rollout uses Sydney (`ap-southeast-2`). If a workload needs another Region, document the requirement and stop before provisioning. Do not enable another Region as part of this onboarding flow.

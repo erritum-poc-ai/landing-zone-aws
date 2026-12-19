@@ -11,7 +11,7 @@ Verify the incoming PR includes:
 - [ ] `prod` has its own dedicated AWS account (never shared with `dev`/`staging`).
 - [ ] `registry/catalogue.md` updated and passing `python3 registry/scripts/render_catalogue.py --check`.
 - [ ] Corresponding entries added to `workload_accounts` in `terraform/org/` with email aliases following `aws+<prefix>-<repo>-<env>@<domain>`.
-- [ ] If the team requires `ap-southeast-4` (Melbourne), note the opt-in region enablement step below.
+- [ ] Verify per-environment `onboarding_stage`, the app's `.landing-zone.json` and the project's selected Region in AWS Settings.
 
 ---
 
@@ -21,14 +21,13 @@ Verify the incoming PR includes:
    - Confirms `aws_organizations_account` creation in the right `Workloads/<env>` OU.
    - Confirms SSM Parameter Store entries under `/erritum/repos/<repo>/<env>/*`.
 2. Merge PR -> confirm apply in `erritum-lz-org`.
-3. Note the newly created 12-digit AWS account ID(s) from workspace outputs and update `registry/repos.yaml` with the real account ID(s) in a follow-up PR (so the registry mirrors SSM).
+3. Record the verified account bindings in the authorized private inventory, not in public Git or comments. Use the [membership and migration standard](../workload-migration.md) to update each environment's stage as its baseline and deployment are verified.
 
 ---
 
-## 3. Enable Opt-in Region (If Requested)
+## 3. Confirm the selected Region
 
-If the app repo needs `ap-southeast-4`:
-- Enable `ap-southeast-4` on each target member account via AWS Account Management (`aws account enable-region --account-id <id> --region-name ap-southeast-4`) and wait until status is `ENABLED`.
+For this rollout use the project's selected Region, Sydney (`ap-southeast-2`). Confirm it under AWS Settings → View all projects → Overview → Additional Info → Region. Stop and review requirements if the workload needs a different Region; do not enable another Region as part of onboarding.
 
 ---
 

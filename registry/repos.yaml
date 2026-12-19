@@ -5,7 +5,9 @@
 # landing-zone-azure and landing-zone-gcp repositories (see ADR 0005).
 #
 # Rules:
-# - Every application repo deploying cloud infrastructure MUST have one entry.
+# - Every cloud workload must have an authoritative entry; this public file is
+#   only for approved public-safe entries. Use the private inventory otherwise.
+# - Public tenant_id values must be REPLACE_ME_ACCOUNT_ID. Never publish live bindings.
 # - Entries marked `status: EXAMPLE` are illustrative templates; replace or
 #   remove once real repositories are onboarded.
 # - `prod` MUST always have its own dedicated AWS account (`tenant_id`).
@@ -25,6 +27,7 @@
 #       primary_region: "<region-code>"
 #       environments:
 #         - name: "dev | staging | prod | sandbox"
+#           onboarding_stage: "planned | registered | provisioned | validated | live | retired"
 #           account_name: "<prefix>-<repo>-<env>"
 #           tenant_id: "<12-digit-aws-account-id or REPLACE_ME>"
 #           workspace: "<repo>-<env>"

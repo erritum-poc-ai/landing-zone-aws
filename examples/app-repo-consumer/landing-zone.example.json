@@ -1,0 +1,6 @@
+{
+  "schema_version": "1.0",
+  "platform": "erritum-poc-ai/landing-zone-aws",
+  "workload": "example-payments-api",
+  "environments": ["dev", "staging", "prod"]
+}

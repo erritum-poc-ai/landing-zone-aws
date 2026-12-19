@@ -20,6 +20,7 @@ CATALOGUE_PATH = REPO_ROOT / "registry" / "catalogue.md"
 ALLOWED_ENVS = {"dev", "staging", "prod", "sandbox"}
 ALLOWED_CLOUDS = {"aws", "azure", "gcp"}
 ALLOWED_STATUSES = {"active", "EXAMPLE", "archived"}
+ONBOARDING_STAGES = {"planned", "registered", "provisioned", "validated", "live", "retired"}
 ALLOWED_CLASSIFICATIONS = {"public", "internal", "confidential", "restricted"}
 
 
@@ -103,7 +104,7 @@ def load_registry(path: pathlib.Path) -> dict[str, Any]:
         return _fallback_parse_yaml(text)
 
 
-def validate_registry(data: dict[str, Any]) -> list[str]:
+def validate_registry(data: dict[str, Any], *, public: bool = False) -> list[str]:
     errors: list[str] = []
     if data.get("org") != "erritum-poc-ai":
         errors.append(f"Expected org 'erritum-poc-ai', got {data.get('org')!r}")
@@ -137,8 +138,17 @@ def validate_registry(data: dict[str, Any]) -> list[str]:
         if not envs:
             errors.append(f"{name}: must declare at least one environment")
 
+        seen_envs = set()
         for env in envs:
             env_name = env.get("name")
+            if env_name in seen_envs:
+                errors.append(f"{name}: duplicate environment {env_name!r}")
+            seen_envs.add(env_name)
+            stage = env.get("onboarding_stage")
+            if (repo.get("status") == "active" or stage is not None) and stage not in ONBOARDING_STAGES:
+                errors.append(f"{name}/{env_name}: invalid or missing onboarding_stage")
+            if public and env.get("tenant_id") != "REPLACE_ME_ACCOUNT_ID":
+                errors.append(f"{name}/{env_name}: use REPLACE_ME_ACCOUNT_ID in the public registry")
             if env_name not in ALLOWED_ENVS:
                 errors.append(f"{name}: invalid environment {env_name!r}")
             for req in ("account_name", "tenant_id", "workspace", "ssm_prefix"):
@@ -188,15 +198,15 @@ def render_markdown(data: dict[str, Any]) -> str:
             "",
             "## Environment & Workspace Map",
             "",
-            "| Repo | Env | Account / Tenant Name | Account / Tenant ID | HCP Workspace | SSM Prefix |",
-            "| --- | --- | --- | --- | --- | --- |",
+            "| Repo | Env | Onboarding stage | Account / Tenant Name | Account / Tenant ID | HCP Workspace | SSM Prefix |",
+            "| --- | --- | --- | --- | --- | --- | --- |",
         ]
     )
 
     for repo in repos:
         for env in repo.get("environments", []):
             lines.append(
-                f"| `{repo['repo']}` | `{env['name']}` | `{env['account_name']}` | "
+                f"| `{repo['repo']}` | `{env['name']}` | {env.get('onboarding_stage', '—')} | `{env['account_name']}` | "
                 f"`{env['tenant_id']}` | `{env['workspace']}` | `{env['ssm_prefix']}` |"
             )
 
@@ -214,7 +224,7 @@ def main() -> int:
     args = parser.parse_args()
 
     data = load_registry(REGISTRY_PATH)
-    errors = validate_registry(data)
+    errors = validate_registry(data, public=True)
     if errors:
         print("ERROR: registry/repos.yaml validation failed:", file=sys.stderr)
         for err in errors:
