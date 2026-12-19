@@ -140,7 +140,6 @@ data "aws_iam_policy_document" "org_apply" {
       "ssm:DeleteParameter",
       "ssm:GetParameter",
       "ssm:GetParameters",
-      "ssm:DescribeParameters",
       "ssm:AddTagsToResource",
       "ssm:RemoveTagsFromResource",
       "ssm:ListTagsForResource"
@@ -148,6 +147,21 @@ data "aws_iam_policy_document" "org_apply" {
     resources = [
       "arn:aws:ssm:${local.selected_region}:${var.aws_management_account_id}:parameter/${var.naming_prefix}/repos/*"
     ]
+  }
+
+  # DescribeParameters does not support parameter ARN resource scoping. It returns
+  # metadata, not parameter values; limit the call to the selected Region.
+  statement {
+    sid       = "DescribeSSMParameterMetadata"
+    effect    = "Allow"
+    actions   = ["ssm:DescribeParameters"]
+    resources = ["*"]
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:RequestedRegion"
+      values   = [local.selected_region]
+    }
   }
 }
 
