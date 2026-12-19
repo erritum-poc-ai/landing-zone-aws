@@ -91,6 +91,18 @@ run "safe_initial_configuration" {
   }
 
   assert {
+    condition = (
+      length([for widget in jsondecode(aws_cloudwatch_dashboard.backup.dashboard_body).widgets : widget if widget.type == "alarm"]) == 1 &&
+      alltrue([for widget in jsondecode(aws_cloudwatch_dashboard.backup.dashboard_body).widgets :
+      contains(["metric", "log"], widget.type) ? widget.properties.region == var.primary_region : true]) &&
+      strcontains(aws_cloudwatch_dashboard.backup.dashboard_body, "state_backup_summary") &&
+      strcontains(aws_cloudwatch_dashboard.backup.dashboard_body, "Partial results") &&
+      !strcontains(aws_cloudwatch_dashboard.backup.dashboard_body, "FILL(")
+    )
+    error_message = "Backup dashboard must show partial results and account-local alarms without filling missing data."
+  }
+
+  assert {
     condition     = aws_scheduler_schedule.backup.schedule_expression_timezone == "Australia/Sydney" && strcontains(aws_scheduler_schedule.backup.target[0].input, "<aws.scheduler.scheduled-time>")
     error_message = "The daily schedule must use Sydney time and literal Scheduler context attributes."
   }

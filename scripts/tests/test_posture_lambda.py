@@ -66,6 +66,19 @@ class HostedPostureTests(unittest.TestCase):
         clients["secretsmanager"].get_secret_value.assert_not_called()
         clients["sns"].publish.assert_not_called()
 
+    def test_summary_counts_unverified_and_does_not_log_details(self):
+        rows = [Check("one", "PASS", "ok"), Check("two", "UNVERIFIED", "sensitive detail"),
+                Check("three", "FAIL", "sensitive token-like detail")]
+        self.run_handler(rows, {})
+        summaries = [json.loads(line) for line in self.stdout.splitlines() if line.startswith('{')]
+        self.assertEqual(len(summaries), 1)
+        summary = summaries[0]
+        self.assertEqual((summary["event"], summary["outcome"], summary["checked"], summary["passed"],
+                          summary["failed"], summary["unverified"]),
+                         ("posture_check_summary", "fail", 3, 1, 1, 1))
+        self.assertNotIn("sensitive", json.dumps(summary))
+        self.assertEqual(summary["trigger"], "manual_or_unverified")
+
     def test_manual_run_reports_finding_without_heartbeat(self):
         result, clients = self.run_handler([Check("AWS trail", "FAIL", "Delivery failed")], {})
         self.assertEqual(result["needs_attention"], 1)
