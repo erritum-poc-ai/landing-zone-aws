@@ -64,8 +64,8 @@ jobs:
         working-directory: ${{ matrix.dir }}
         run: terraform validate
 
-      - name: Test hosted posture Terraform using mock providers
-        if: startsWith(matrix.dir, 'terraform/operations/posture')
+      - name: Test Terraform using mock providers
+        if: startsWith(matrix.dir, 'terraform/operations/posture') || matrix.dir == 'terraform/security'
         working-directory: ${{ matrix.dir }}
         run: terraform test -no-color
 
