@@ -60,6 +60,18 @@ run "safe_initial_deployment" {
     condition     = aws_scheduler_schedule.daily.schedule_expression_timezone == "Australia/Sydney"
     error_message = "Daily schedule must follow Sydney local time."
   }
+
+  assert {
+    condition = (
+      length([for widget in jsondecode(aws_cloudwatch_dashboard.posture.dashboard_body).widgets : widget if widget.type == "alarm"]) == 1 &&
+      alltrue([for widget in jsondecode(aws_cloudwatch_dashboard.posture.dashboard_body).widgets :
+      contains(["metric", "log"], widget.type) ? widget.properties.region == var.primary_region : true]) &&
+      strcontains(aws_cloudwatch_dashboard.posture.dashboard_body, "posture_check_summary") &&
+      strcontains(aws_cloudwatch_dashboard.posture.dashboard_body, "Blank data is not a pass") &&
+      !strcontains(aws_cloudwatch_dashboard.posture.dashboard_body, "FILL(")
+    )
+    error_message = "Posture dashboard must show account-local alarms and honest check outcomes without filling missing data."
+  }
 }
 
 run "aws_and_ci_only_never_grant_secrets_access" {

@@ -105,6 +105,29 @@ class BackupTests(unittest.TestCase):
         self.assertFalse(backup.is_scheduled_event(event, "wrong", NOW))
         self.assertFalse(backup.is_scheduled_event({**event, "scheduled_time": "<aws.scheduler.scheduled-time>"}, "arn:example", NOW))
 
+    def test_partial_run_reports_counts_without_secret_exception(self):
+        inventory = {f"workspace{i}": f"ws-Example{i}" for i in range(8)}
+        env = {"HCP_WORKSPACES": json.dumps(inventory), "AWS_REGION": "ap-southeast-2",
+               "HCP_SECRET_ARN": "secret-arn", "BACKUP_BUCKET": "bucket", "BACKUP_KMS_KEY_ARN": "key",
+               "SCHEDULE_ARN": "arn:example"}
+        def one_failure(name, *_args):
+            if name == "workspace0":
+                raise URLError("https://secret-token-must-not-appear")
+        with patch.dict(os.environ, env, clear=True), patch.object(backup.boto3, "Session") as session, \
+             patch.object(backup, "backup_workspace", side_effect=one_failure), patch("builtins.print") as printed:
+            session.return_value.client.return_value.get_secret_value.return_value = {"SecretString": "fake-token"}
+            with self.assertRaises(backup.BackupError):
+                backup.handler({}, None)
+        records = [json.loads(c.args[0]) for c in printed.call_args_list if c.args and str(c.args[0]).startswith('{')]
+        self.assertEqual(len(records), 1)
+        self.assertEqual((records[0]["outcome"], records[0]["succeeded"], records[0]["expected"], records[0]["failed"]),
+                         ("partial", 7, 8, 1))
+        self.assertEqual(records[0]["failure_categories"], "network")
+        self.assertNotIn("secret-token", str(printed.call_args_list))
+        self.assertNotIn("fake-token", str(printed.call_args_list))
+        session.return_value.client.assert_any_call("s3", config=backup.CONFIG)
+        self.assertNotIn("cloudwatch", [c.args[0] for c in session.return_value.client.call_args_list])
+
     def test_handler_publishes_only_for_genuine_complete_scheduled_run(self):
         env = {"HCP_WORKSPACES": json.dumps({"core": "ws-Example"}), "AWS_REGION": "ap-southeast-2",
                "HCP_SECRET_ARN": "secret-arn", "BACKUP_BUCKET": "bucket", "BACKUP_KMS_KEY_ARN": "key",
@@ -146,7 +169,8 @@ class BackupTests(unittest.TestCase):
 
     def test_handler_sanitizes_exceptions_and_reports_failure(self):
         env = {"HCP_WORKSPACES": json.dumps({"core": "ws-Example"}), "AWS_REGION": "ap-southeast-2",
-               "HCP_SECRET_ARN": "secret-arn", "BACKUP_BUCKET": "bucket", "BACKUP_KMS_KEY_ARN": "key"}
+               "HCP_SECRET_ARN": "secret-arn", "BACKUP_BUCKET": "bucket", "BACKUP_KMS_KEY_ARN": "key",
+               "SCHEDULE_ARN": "arn:example"}
         with patch.dict(os.environ, env, clear=True), patch.object(backup.boto3, "Session") as session, \
              patch.object(backup, "backup_workspace", side_effect=URLError("https://secret-url")), \
              patch("builtins.print") as printed:

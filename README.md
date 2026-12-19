@@ -94,6 +94,7 @@ Service icons from the [AWS Architecture Icons library](https://aws.amazon.com/a
   - [Bootstrap & State Migration](docs/runbooks/bootstrap.md)
   - [HCP Terraform Run Notifications](docs/runbooks/hcp-run-notifications.md)
   - [Daily AWS and Terraform Posture Checks](docs/runbooks/daily-posture.md)
+  - [Automation Inventory and Change Visibility](docs/runbooks/automation-observability.md)
   - [State Break-Glass Procedure](docs/runbooks/state-break-glass.md)
   - [Onboarding a Repo (Platform Operator)](docs/runbooks/onboarding-a-repo.md)
   - [Incident Response & Blameless Postmortem Template](docs/runbooks/incident-and-postmortem.md)
