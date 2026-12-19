@@ -116,6 +116,22 @@ class PostureTests(unittest.TestCase):
         client.get_trail_status.return_value["LatestDeliveryTime"] = NOW - timedelta(hours=1)
         self.assertEqual(posture.cloudtrail_status(client, "trail", NOW)[0], "PASS")
 
+    def test_backup_marker_freshness_never_reads_state(self):
+        client = MagicMock()
+        ids = {"core": "ws-Example"}
+        client.head_object.return_value = {"LastModified": NOW - timedelta(hours=2)}
+        self.assertEqual(posture.backup_marker_status(client, "bucket", ids, NOW)[0], "PASS")
+        client.head_object.assert_called_once_with(Bucket="bucket", Key="markers/ws-Example.json")
+        client.get_object.assert_not_called()
+        client.head_object.return_value = {"LastModified": NOW - timedelta(hours=31)}
+        self.assertEqual(posture.backup_marker_status(client, "bucket", ids, NOW)[0], "FAIL")
+        client.head_object.side_effect = ClientError({"Error": {"Code": "404", "Message": "missing"}}, "HeadObject")
+        self.assertEqual(posture.backup_marker_status(client, "bucket", ids, NOW)[0], "FAIL")
+        client.head_object.side_effect = ClientError({"Error": {"Code": "AccessDenied", "Message": "private"}}, "HeadObject")
+        self.assertEqual(posture.check("backup", lambda: posture.backup_marker_status(client, "bucket", ids, NOW)).status, "UNVERIFIED")
+        with self.assertRaises(posture.Gap):
+            posture.backup_marker_status(client, "bucket", {"one": "ws-Example", "two": "ws-Example"}, NOW)
+
     def test_aws_checks_refuse_unexpected_accounts(self):
         args = MagicMock(region="ap-southeast-2", management_account="123456789012")
         with patch.object(posture.boto3, "Session") as session:

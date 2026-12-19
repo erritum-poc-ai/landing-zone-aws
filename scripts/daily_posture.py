@@ -207,6 +207,31 @@ def cspm_status(client):
     return "PASS", "Audit-account Foundational Security Best Practices standard is ready; not a findings audit."
 
 
+def backup_marker_status(client, bucket, workspace_ids, now):
+    """Read non-secret marker metadata only; never read backup state objects."""
+    if not bucket or not isinstance(workspace_ids, dict) or not workspace_ids:
+        raise Gap("Backup marker inventory is incomplete.")
+    if len(set(workspace_ids.values())) != len(workspace_ids):
+        raise Gap("Backup marker inventory contains duplicate workspace IDs.")
+    missing = []
+    for name, workspace_id in sorted(workspace_ids.items()):
+        if not re.fullmatch(r"[A-Za-z0-9_-]+", name) or not re.fullmatch(r"ws-[A-Za-z0-9]+", workspace_id):
+            raise Gap("Backup marker inventory is invalid.")
+        try:
+            obj = client.head_object(Bucket=bucket, Key=f"markers/{workspace_id}.json")
+        except ClientError as exc:
+            if exc.response.get("Error", {}).get("Code") in ("404", "NoSuchKey", "NotFound"):
+                missing.append(name)
+                continue
+            raise
+        last_modified = obj.get("LastModified")
+        if last_modified is None or not recent(last_modified.isoformat(), now, timedelta(hours=30)):
+            missing.append(name)
+    if missing:
+        return "FAIL", "Backup markers missing or older than 30 hours: " + ", ".join(missing)
+    return "PASS", f"Fresh metadata markers for all {len(workspace_ids)} configured workspaces; state was not read."
+
+
 CONFIG = Config(connect_timeout=5, read_timeout=10, retries={"mode": "standard", "total_max_attempts": 2})
 
 
@@ -231,12 +256,33 @@ def aws_checks(args, now, session_for_scope=None):
             verified[scope] = session
         return verified[scope].client(service, config=CONFIG)
 
+    def backups():
+        role = getattr(args, "backup_marker_role", None)
+        bucket = getattr(args, "backup_marker_bucket", None)
+        workspace_ids = getattr(args, "backup_workspace_ids", None)
+        if not all((role, bucket, workspace_ids)):
+            raise Gap("Independent backup marker configuration is incomplete.")
+        if not role.startswith(f"arn:aws:iam::{args.archive_account}:role/"):
+            raise Gap("Backup marker reader is not in the expected log-archive account.")
+        credentials = client("audit", "sts").assume_role(
+            RoleArn=role, RoleSessionName="posture-backup-markers", DurationSeconds=900,
+        )["Credentials"]
+        session = boto3.Session(region_name=args.region, aws_access_key_id=credentials["AccessKeyId"],
+                                aws_secret_access_key=credentials["SecretAccessKey"], aws_session_token=credentials["SessionToken"])
+        if session.client("sts", config=CONFIG).get_caller_identity()["Account"] != args.archive_account:
+            raise Gap("The marker reader did not resolve to the expected log-archive account.")
+        return backup_marker_status(session.client("s3", config=CONFIG), bucket, workspace_ids, now)
+
+    backup_config = (getattr(args, "backup_marker_role", None), getattr(args, "backup_marker_bucket", None),
+                     getattr(args, "backup_workspace_ids", None))
+    backup_check = (check("Off-platform Terraform state backup", backups) if any(backup_config) else
+                    Check("Off-platform Terraform state backup", "UNVERIFIED", "No independent backup freshness signal configured; state was not accessed."))
     return [
         check("AWS organization CloudTrail", lambda: cloudtrail_status(client("management", "cloudtrail"), args.trail_arn, now)),
         check("AWS S3 public access block (log archive)", lambda: public_access(client("archive", "s3control"), args.archive_account)),
         check("AWS GuardDuty", lambda: guardduty_status(client("audit", "guardduty"))),
         check("AWS Security Hub CSPM", lambda: cspm_status(client("audit", "securityhub"))),
-        Check("Off-platform Terraform state backup", "UNVERIFIED", "No independent backup freshness signal configured; state was not accessed."),
+        backup_check,
     ]
 
 

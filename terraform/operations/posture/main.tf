@@ -64,14 +64,17 @@ resource "aws_lambda_function" "checker" {
       POSTURE_TOPIC_ARN    = local.sns_arn
       POSTURE_SCHEDULE_ARN = local.schedule_arn
       POSTURE_CONFIG = jsonencode({
-        repo               = "erritum-poc-ai/landing-zone-aws"
-        hcp_org            = "erritum-poc-ai"
-        workspace          = var.hcp_workspaces
-        audit_account      = local.account
-        management_account = local.management_account
-        archive_account    = local.archive_account
-        trail_arn          = local.trail_arn
-        reader_roles       = var.reader_roles
+        repo                 = "erritum-poc-ai/landing-zone-aws"
+        hcp_org              = "erritum-poc-ai"
+        workspace            = var.hcp_workspaces
+        audit_account        = local.account
+        management_account   = local.management_account
+        archive_account      = local.archive_account
+        trail_arn            = local.trail_arn
+        reader_roles         = var.reader_roles
+        backup_marker_role   = var.backup_marker_role
+        backup_marker_bucket = var.backup_marker_bucket
+        backup_workspace_ids = var.backup_workspace_ids
       })
     }, var.hcp_token_secret_arn == null ? {} : { HCP_TOKEN_SECRET_ARN = var.hcp_token_secret_arn })
   }
@@ -87,6 +90,17 @@ resource "aws_lambda_function" "checker" {
         (var.hcp_token_kms_key_arn == null ? true : startswith(var.hcp_token_kms_key_arn, "arn:aws:kms:${local.region}:${local.account}:key/"))
       )
       error_message = "If using HCP checks, provide a secret and optional key in the checker account and Region; do not set a key without a secret."
+    }
+    precondition {
+      condition = var.backup_marker_role == null && var.backup_marker_bucket == null && var.backup_workspace_ids == null ? true : (
+        var.backup_marker_role != null && var.backup_marker_bucket != null && var.backup_workspace_ids != null ? (
+          var.backup_marker_role == "arn:aws:iam::${local.archive_account}:role/erritum-lz-state-backup-marker-reader" &&
+          var.backup_marker_bucket == "erritum-lz-state-backup-${local.archive_account}" &&
+          length(var.backup_workspace_ids) > 0 && length(distinct(values(var.backup_workspace_ids))) == length(var.backup_workspace_ids) &&
+          alltrue([for name, id in var.backup_workspace_ids : can(regex("^[A-Za-z0-9_-]+$", name)) && can(regex("^ws-[A-Za-z0-9]+$", id))])
+        ) : false
+      )
+      error_message = "Provide the approved archive marker role, bucket and a valid workspace-ID inventory together, or leave all unset."
     }
   }
 

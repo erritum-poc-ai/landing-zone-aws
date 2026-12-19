@@ -81,6 +81,31 @@ run "aws_and_ci_only_never_grant_secrets_access" {
   }
 }
 
+run "backup_reader_is_opt_in_and_scoped" {
+  command = plan
+
+  variables {
+    backup_marker_role   = "arn:aws:iam::222222222222:role/erritum-lz-state-backup-marker-reader"
+    backup_marker_bucket = "erritum-lz-state-backup-222222222222"
+    backup_workspace_ids = { "erritum-lz-bootstrap" = "ws-Example" }
+  }
+
+  assert {
+    condition     = strcontains(aws_iam_role_policy.checker.policy, "erritum-lz-state-backup-marker-reader")
+    error_message = "The posture role must be able to assume only the configured marker reader."
+  }
+}
+
+run "partial_backup_configuration_is_rejected" {
+  command = plan
+
+  variables {
+    backup_marker_bucket = "erritum-lz-state-backup-222222222222"
+  }
+
+  expect_failures = [aws_lambda_function.checker]
+}
+
 run "schedule_can_run_before_missing_run_email_is_enabled" {
   command = plan
 

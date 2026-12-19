@@ -55,9 +55,11 @@ def handler(event, context):
     results = run_checks(args, token, now, reader_sessions(session, args.region, args.reader_roles))
     summary = report(results, now, args.region)
     print(summary)
-    # Document intentional gaps in every report without sending the same email daily.
+    # An unconfigured backup remains an intentional gap; once configured, missing access is actionable.
+    backup_configured = any(getattr(args, name, None) for name in
+                            ("backup_marker_role", "backup_marker_bucket", "backup_workspace_ids"))
     actionable = [r for r in results if r.status == "FAIL" or (r.status == "UNVERIFIED" and
-                  r.name != "Off-platform Terraform state backup" and
+                  (r.name != "Off-platform Terraform state backup" or backup_configured) and
                   (secret_arn or not r.name.startswith("HCP ")))]
     if actionable:
         session.client("sns", config=CONFIG).publish(
