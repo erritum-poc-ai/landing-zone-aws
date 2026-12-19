@@ -13,7 +13,7 @@ resource "aws_scheduler_schedule" "backup" {
   # checkov:skip=CKV_AWS_297:Scheduler payload contains only the invocation context, never the token or state.
   name                         = "daily"
   group_name                   = aws_scheduler_schedule_group.backup.name
-  schedule_expression          = "cron(45 15 * * ? *)"
+  schedule_expression          = "cron(45 2 * * ? *)"
   schedule_expression_timezone = "Australia/Sydney"
   state                        = var.schedule_enabled ? "ENABLED" : "DISABLED"
   flexible_time_window {
