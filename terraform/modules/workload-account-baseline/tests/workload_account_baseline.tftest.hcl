@@ -1,0 +1,116 @@
+mock_provider "aws" {
+  override_during = plan
+  mock_data "aws_caller_identity" {
+    defaults = {
+      account_id = "222222222222"
+      arn        = "arn:aws:sts::222222222222:assumed-role/OrganizationAccountAccessRole/test"
+      user_id    = "AROAEXAMPLE:test"
+    }
+  }
+  mock_data "aws_iam_policy_document" {
+    defaults = {
+      json = "{}"
+    }
+  }
+}
+
+run "prod_baseline_with_github_oidc_publishes_local_ssm_and_blocks_public_s3" {
+  command = plan
+
+  variables {
+    repo                             = "abs-explorer"
+    environment                      = "prod"
+    owner                            = "@erritum-poc-ai/platform"
+    cost_centre                      = "cc-abs-explorer"
+    data_classification              = "public"
+    expected_account_id              = "222222222222"
+    enable_plan_apply_split          = true
+    enable_github_oidc               = true
+    github_environment               = "production"
+    github_deploy_inline_policy_json = "{\"Version\":\"2012-10-17\",\"Statement\":[]}"
+  }
+
+  assert {
+    condition     = aws_s3_account_public_access_block.this[0].block_public_acls == true && aws_s3_account_public_access_block.this[0].block_public_policy == true && aws_s3_account_public_access_block.this[0].ignore_public_acls == true && aws_s3_account_public_access_block.this[0].restrict_public_buckets == true
+    error_message = "Account-level S3 Public Access Block must set all four flags to true."
+  }
+
+  assert {
+    condition     = length(aws_iam_openid_connect_provider.github) == 1 && length(aws_iam_role.github_deploy) == 1
+    error_message = "Opt-in GitHub Actions OIDC must create the OIDC provider and environment-pinned deploy role."
+  }
+
+  assert {
+    condition = anytrue([
+      for cond in data.aws_iam_policy_document.github_deploy_trust[0].statement[0].condition :
+      cond.test == "StringEquals" &&
+      cond.variable == "token.actions.githubusercontent.com:sub" &&
+      contains(cond.values, "repo:erritum-poc-ai/abs-explorer:environment:production")
+    ])
+    error_message = "GitHub Actions OIDC trust policy must pin the exact repository and GitHub environment."
+  }
+
+  assert {
+    condition = anytrue([
+      for cond in data.aws_iam_policy_document.github_deploy_trust[0].statement[0].condition :
+      cond.test == "StringEquals" &&
+      cond.variable == "token.actions.githubusercontent.com:aud" &&
+      contains(cond.values, "sts.amazonaws.com")
+    ])
+    error_message = "GitHub Actions OIDC trust policy must pin the sts.amazonaws.com audience."
+  }
+
+  assert {
+    condition     = aws_ssm_parameter.workload_context["account_id"].name == "/erritum/repos/abs-explorer/prod/account_id" && aws_ssm_parameter.workload_context["account_id"].value == "222222222222"
+    error_message = "Account-local SSM parameter must publish the workload account ID under /erritum/repos/<repo>/<env>/account_id."
+  }
+
+  assert {
+    condition     = contains(keys(aws_ssm_parameter.workload_context), "plan_role_arn") && contains(keys(aws_ssm_parameter.workload_context), "github_deploy_role_arn")
+    error_message = "Baseline must publish plan_role_arn and github_deploy_role_arn when split roles and GitHub OIDC are enabled."
+  }
+
+  assert {
+    condition     = aws_ssm_parameter.workload_context["primary_region"].tags["org"] == "erritum-poc-ai" && aws_ssm_parameter.workload_context["primary_region"].tags["repo"] == "abs-explorer" && aws_ssm_parameter.workload_context["primary_region"].tags["cost-centre"] == "cc-abs-explorer" && aws_ssm_parameter.workload_context["primary_region"].tags["managed-by"] == "terraform"
+    error_message = "Baseline resources must carry mandatory FinOps and governance tags."
+  }
+}
+
+run "dev_baseline_without_github_oidc_skips_github_resources" {
+  command = plan
+
+  variables {
+    repo                    = "stock-compare"
+    environment             = "dev"
+    owner                   = "@erritum-poc-ai/platform"
+    cost_centre             = "cc-stock-compare"
+    data_classification     = "internal"
+    enable_plan_apply_split = false
+    enable_github_oidc      = false
+  }
+
+  assert {
+    condition     = length(aws_iam_openid_connect_provider.github) == 0 && length(aws_iam_role.github_deploy) == 0
+    error_message = "GitHub Actions OIDC resources must not be created when enable_github_oidc is false."
+  }
+
+  assert {
+    condition     = !contains(keys(aws_ssm_parameter.workload_context), "plan_role_arn") && !contains(keys(aws_ssm_parameter.workload_context), "github_deploy_role_arn")
+    error_message = "Optional SSM parameters must be omitted when split plan role and GitHub OIDC are disabled."
+  }
+}
+
+run "prod_requires_plan_apply_split" {
+  command = plan
+
+  variables {
+    repo                    = "abs-explorer"
+    environment             = "prod"
+    owner                   = "@erritum-poc-ai/platform"
+    cost_centre             = "cc-abs-explorer"
+    data_classification     = "public"
+    enable_plan_apply_split = false
+  }
+
+  expect_failures = [aws_ssm_parameter.workload_context]
+}
