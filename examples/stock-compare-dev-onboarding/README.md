@@ -4,6 +4,10 @@
 
 This example is a review artifact, not active configuration. The working assumption is that `erritum-stock-compare-dev` has never been vended. Keep the public registry stage `planned` and its account binding as a placeholder. Do not copy this example into an auto-loaded variable file or start an HCP run from this directory.
 
+## Discovery as of 2026-12-19
+
+A read-only, paginated Organizations `ListAccounts` check using an already-authorized management profile found no exact account-name match. In the `erritum-lz-org` HCP browser UI, no workspace variable named `workload_accounts` or attached variable sets were shown, and the latest recorded state had no `stock-compare-dev` workload instance. The owner separately confirmed no pending project request and that the intended email alias is available; those two statements were not independently verified. These point-in-time checks do not cover every possible alias, private mapping, manual creation or future change. Repeat the operator checks immediately before proposing any live operation.
+
 ## 1. Verify the target before vending
 
 - Have a platform operator with existing Organizations inventory access check for the intended name and apply-time email alias, including pending or non-active accounts. Reconcile that search with the approved private inventory and the current `erritum-lz-org` workspace inputs/state addresses. Do not grant inventory permissions just to run this check. If a match or an ambiguous pending request exists, stop and reconcile; do not create a second project.
