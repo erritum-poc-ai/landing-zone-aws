@@ -1,0 +1,13 @@
+# REVIEW ONLY: this is not an active Terraform variable file.
+# After duplicate and ownership checks, merge only this entry into the existing
+# private HCP Terraform workload_accounts value; do not replace the map.
+workload_accounts = {
+  stock-compare-dev = {
+    repo                = "stock-compare"
+    environment         = "dev"
+    owner               = "@erritum-poc-ai/platform"
+    cost_centre         = "cc-stock-compare"
+    data_classification = "public"
+    shared_vpc_id       = "none"
+  }
+}

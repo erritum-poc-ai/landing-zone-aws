@@ -42,7 +42,7 @@ repos:
     status: "active"
     cloud: "aws"
     owner: "@erritum-poc-ai/platform"
-    cost_centre: "platform-poc"
+    cost_centre: "cc-stock-compare"
     data_classification: "public"
     primary_region: "ap-southeast-2"
     environments:
