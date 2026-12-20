@@ -117,3 +117,28 @@ variable "budget_alert_email" {
   default     = ""
   sensitive   = true
 }
+
+variable "workload_budgets" {
+  description = <<-EOT
+    Optional map of per-workload monthly alert-only AWS Budgets keyed by "<repo>-<env>".
+    Each key must match an active entry in var.workload_accounts so the budget is scoped by
+    LinkedAccount to that vended project without committing 12-digit account IDs to public Git.
+    Defaults to empty map so existing org state is unchanged until opted in.
+  EOT
+  type = map(object({
+    limit_amount = string
+    limit_unit   = optional(string, "USD")
+  }))
+  default = {}
+
+  validation {
+    condition = alltrue([
+      for k, v in var.workload_budgets :
+      can(regex("^[a-z0-9][a-z0-9-]*$", k)) &&
+      can(tonumber(v.limit_amount)) &&
+      tonumber(v.limit_amount) > 0 &&
+      upper(v.limit_unit) == "USD"
+    ])
+    error_message = "Each workload budget key must be a lowercase slug with a positive numeric USD limit_amount."
+  }
+}

@@ -44,3 +44,8 @@ output "workload_account_ids" {
   description = "Map of onboarded workload account keys (<repo>-<env>) to 12-digit AWS account IDs."
   value       = { for k, mod in module.workload_accounts : k => mod.account_id }
 }
+
+output "workload_budget_names" {
+  description = "Map of configured per-workload monthly budget names keyed by '<repo>-<env>'."
+  value       = { for k, b in aws_budgets_budget.workload_monthly : k => b.name }
+}
