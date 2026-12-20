@@ -193,3 +193,66 @@ run "immutable_github_oidc_subject_prefix_is_pinned_without_wildcards" {
     error_message = "Immutable GitHub OIDC subject prefix must be pinned via StringEquals."
   }
 }
+
+run "iam_profiles_and_permissions_boundary_attach_least_privilege_policies" {
+  command = plan
+
+  variables {
+    repo                        = "stock-compare"
+    environment                 = "dev"
+    owner                       = "@erritum-poc-ai/platform"
+    cost_centre                 = "cc-stock-compare"
+    data_classification         = "public"
+    expected_account_id         = "222222222222"
+    enable_github_oidc          = true
+    github_environment          = "dev"
+    create_permissions_boundary = true
+    iam_profiles = [
+      "ssm-deploy-targets",
+      "spa-cloudfront-s3",
+      "http-api-lambda-apigw",
+      "scheduled-job"
+    ]
+  }
+
+  assert {
+    condition     = length(aws_iam_policy.workload_permissions_boundary) == 1 && aws_iam_policy.workload_permissions_boundary[0].name == "erritum-stock-compare-dev-boundary"
+    error_message = "create_permissions_boundary = true must provision a workload-scoped permissions boundary policy."
+  }
+
+  assert {
+    condition     = length(aws_iam_role_policy.profile_ssm_deploy_targets_hcp) == 1 && length(aws_iam_role_policy.profile_ssm_deploy_targets_gha) == 1 && length(aws_iam_role_policy.profile_spa_cloudfront_s3_hcp) == 1 && length(aws_iam_role_policy.profile_spa_cloudfront_s3_gha) == 1 && length(aws_iam_role_policy.profile_http_api_lambda_apigw_hcp) == 1 && length(aws_iam_role_policy.profile_http_api_lambda_apigw_gha) == 1 && length(aws_iam_role_policy.profile_scheduled_job_hcp) == 1
+    error_message = "Selected iam_profiles must attach matching least-privilege policies to HCP apply and GitHub Actions deploy roles."
+  }
+}
+
+run "invalid_iam_profile_is_rejected" {
+  command = plan
+
+  variables {
+    repo                = "stock-compare"
+    environment         = "dev"
+    owner               = "@erritum-poc-ai/platform"
+    cost_centre         = "cc-stock-compare"
+    data_classification = "public"
+    iam_profiles        = ["admin-wildcard"]
+  }
+
+  expect_failures = [var.iam_profiles]
+}
+
+run "both_boundary_arn_and_create_boundary_is_rejected" {
+  command = plan
+
+  variables {
+    repo                        = "stock-compare"
+    environment                 = "dev"
+    owner                       = "@erritum-poc-ai/platform"
+    cost_centre                 = "cc-stock-compare"
+    data_classification         = "public"
+    create_permissions_boundary = true
+    permissions_boundary_arn    = "arn:aws:iam::222222222222:policy/existing-boundary"
+  }
+
+  expect_failures = [aws_iam_policy.workload_permissions_boundary]
+}

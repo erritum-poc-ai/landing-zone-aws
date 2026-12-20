@@ -68,7 +68,7 @@ module "hcp_workspace_role" {
   apply_inline_policy_json   = var.apply_inline_policy_json
   plan_managed_policy_arns   = var.plan_managed_policy_arns
   plan_inline_policy_json    = var.plan_inline_policy_json
-  permissions_boundary_arn   = var.permissions_boundary_arn
+  permissions_boundary_arn   = local.effective_boundary_arn
   tags                       = local.mandatory_tags
 }
 
@@ -119,7 +119,7 @@ resource "aws_iam_role" "github_deploy" {
   description          = "GitHub Actions OIDC artifact-deploy role pinned to ${var.github_org}/${var.repo} environment ${local.github_env_name}."
   assume_role_policy   = data.aws_iam_policy_document.github_deploy_trust[0].json
   max_session_duration = 3600
-  permissions_boundary = var.permissions_boundary_arn
+  permissions_boundary = local.effective_boundary_arn
 
   tags = local.mandatory_tags
 

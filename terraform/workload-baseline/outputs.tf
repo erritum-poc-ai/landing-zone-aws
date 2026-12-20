@@ -27,3 +27,13 @@ output "ssm_parameter_names" {
   description = "Map of published account-local SSM Parameter Store parameter names."
   value       = module.baseline.ssm_parameter_names
 }
+
+output "permissions_boundary_arn" {
+  description = "Effective IAM permissions boundary ARN attached to workload deploy roles (null when none is configured)."
+  value       = module.baseline.permissions_boundary_arn
+}
+
+output "attached_iam_profiles" {
+  description = "Sorted list of versioned platform IAM permission profiles attached to this workload's deploy roles."
+  value       = module.baseline.attached_iam_profiles
+}

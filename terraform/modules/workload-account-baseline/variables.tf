@@ -164,6 +164,26 @@ variable "permissions_boundary_arn" {
   default     = null
 }
 
+variable "create_permissions_boundary" {
+  description = "Opt-in: create and attach a prefix-scoped IAM permissions boundary capping this workload's deploy roles (recommended for shared non-prod accounts such as erritum-workloads-dev)."
+  type        = bool
+  default     = false
+}
+
+variable "iam_profiles" {
+  description = "Optional list of platform-reviewed least-privilege IAM permission profiles attached to the HCP apply role (and matching artifact-deploy permissions on the GitHub Actions role when enabled). Allowed values: ssm-deploy-targets, spa-cloudfront-s3, http-api-lambda-apigw, scheduled-job."
+  type        = list(string)
+  default     = []
+
+  validation {
+    condition = alltrue([
+      for p in var.iam_profiles :
+      contains(["ssm-deploy-targets", "spa-cloudfront-s3", "http-api-lambda-apigw", "scheduled-job"], p)
+    ])
+    error_message = "Each iam_profiles entry must be one of: ssm-deploy-targets, spa-cloudfront-s3, http-api-lambda-apigw, scheduled-job."
+  }
+}
+
 variable "enable_github_oidc" {
   description = "Opt-in: provision a GitHub Actions OIDC provider and environment-pinned IAM role for application artifact deploys (S3 sync, CloudFront invalidation, Lambda code updates — never IAM/org mutations)."
   type        = bool

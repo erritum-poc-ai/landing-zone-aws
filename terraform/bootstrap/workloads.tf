@@ -22,6 +22,11 @@ locals {
     for k, v in local.managed_workload_workspaces : k => v
     if v.plan_role_arn == null
   }
+
+  ci_team_workloads = {
+    for k, v in local.managed_workload_workspaces : k => v
+    if v.create_ci_team
+  }
 }
 
 resource "tfe_project" "workloads" {
@@ -119,4 +124,43 @@ resource "tfe_variable" "workload_aws_run_role" {
   value        = each.value.apply_role_arn
   category     = "env"
   description  = "Scoped non-prod IAM role assumed during Terraform plan and apply."
+}
+
+# ADR 0007 (Path 3A): Dedicated per-workspace HCP Team for GitHub Actions API-driven runs.
+# Grants apply permission strictly to the single target workspace and zero access to
+# platform or other teams' workspaces. Team tokens are generated outside Terraform with
+# finite expiry (<= 90 days) and stored in the app repo's GitHub Environment.
+resource "tfe_team" "workload_ci" {
+  for_each = local.ci_team_workloads
+
+  name                          = "team-${each.key}-ci"
+  organization                  = var.hcp_organization
+  visibility                    = "secret"
+  allow_member_token_management = false
+
+  organization_access {
+    manage_workspaces          = false
+    manage_projects            = false
+    manage_teams               = false
+    manage_membership          = false
+    manage_organization_access = false
+    read_workspaces            = false
+    read_projects              = false
+  }
+}
+
+resource "tfe_team_access" "workload_ci" {
+  for_each = local.ci_team_workloads
+
+  team_id      = tfe_team.workload_ci[each.key].id
+  workspace_id = tfe_workspace.workloads[each.key].id
+
+  permissions {
+    runs              = "apply"
+    variables         = "none"
+    state_versions    = "read-outputs"
+    sentinel_mocks    = "none"
+    workspace_locking = false
+    run_tasks         = false
+  }
 }
