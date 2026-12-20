@@ -84,6 +84,7 @@ locals {
   backup_read_workspace_ids = var.manage_hcp_workspaces ? merge(
     { for name, workspace in data.tfe_workspace.backup_source : name => workspace.id },
     { "erritum-lz-state-backup" = tfe_workspace.state_backup[0].id },
+    var.enable_cloudflare_workspace ? { "${var.naming_prefix}-lz-cloudflare" = tfe_workspace.cloudflare[0].id } : {},
     { for name, workspace in tfe_workspace.workloads : name => workspace.id },
     { for name, workspace in tfe_workspace.workload_baselines : "${var.naming_prefix}-lz-baseline-${name}" => workspace.id }
   ) : {}
