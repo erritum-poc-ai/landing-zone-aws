@@ -33,6 +33,7 @@ locals {
         desc  = "Shared VPC ID for ${cfg.repo} (${cfg.environment}) — 'none' in Phase 1."
       }
     }
+    if !contains(var.retiring_workloads, key)
   ]...)
 }
 

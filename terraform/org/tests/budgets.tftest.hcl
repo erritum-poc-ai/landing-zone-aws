@@ -111,6 +111,39 @@ run "dev_workload_budget_scopes_by_linked_account_and_keeps_org_budget" {
   }
 }
 
+run "retirement_retains_account_and_removes_only_its_publications" {
+  command = plan
+
+  variables {
+    budget_alert_email = "alerts@example.invalid"
+    retiring_workloads = ["stock-compare-dev"]
+    workload_accounts = {
+      for repo in ["stock-compare", "other-app"] : "${repo}-dev" => {
+        repo                = repo
+        environment         = "dev"
+        owner               = "@erritum-poc-ai/platform"
+        cost_centre         = "cc-apps"
+        data_classification = "public"
+        shared_vpc_id       = "none"
+      }
+    }
+    workload_budgets = {
+      "stock-compare-dev" = { limit_amount = "20" }
+      "other-app-dev"     = { limit_amount = "20" }
+    }
+  }
+
+  assert {
+    condition     = toset(keys(module.workload_accounts)) == toset(["stock-compare-dev", "other-app-dev"])
+    error_message = "Retirement must not remove either workload account from Terraform management."
+  }
+
+  assert {
+    condition     = toset(keys(aws_budgets_budget.workload_monthly)) == toset(["other-app-dev"]) && length(aws_ssm_parameter.workload_repo_values) == 4 && alltrue([for key in keys(aws_ssm_parameter.workload_repo_values) : startswith(key, "other-app-dev/")])
+    error_message = "Retirement must suppress only the retiring workload's budget and routing parameters."
+  }
+}
+
 run "workload_budget_requires_matching_workload_account" {
   command = plan
 

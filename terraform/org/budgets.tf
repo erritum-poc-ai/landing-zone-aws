@@ -61,7 +61,7 @@ resource "aws_budgets_budget" "org_poc_monthly" {
 # Alert-only cost budgets (no budget actions / hard caps) matching the baseline
 # 50% actual, 80% actual+forecast, and 100% actual+forecast thresholds.
 resource "aws_budgets_budget" "workload_monthly" {
-  for_each = var.workload_budgets
+  for_each = { for key, budget in var.workload_budgets : key => budget if !contains(var.retiring_workloads, key) }
 
   name         = "${var.naming_prefix}-${each.key}-monthly"
   budget_type  = "COST"
