@@ -75,6 +75,12 @@ variable "enable_networking_workspace" {
   default     = false
 }
 
+variable "enable_cloudflare_workspace" {
+  description = "Optional: create the shared erritum-lz-cloudflare HCP workspace (working_directory = terraform/cloudflare, auto_apply = false, global_remote_state = false)."
+  type        = bool
+  default     = false
+}
+
 variable "state_backup_vcs_enabled" {
   description = "Connect the backup workspace to Git only after its scoped OIDC roles and variables are ready."
   type        = bool
