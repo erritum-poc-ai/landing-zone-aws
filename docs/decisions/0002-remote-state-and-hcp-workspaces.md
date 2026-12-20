@@ -56,6 +56,7 @@ Verified against HashiCorp's official [HCP Terraform Subscription Plans](https:/
   2. **Serialised run queue, automatic locking & policy gates:** Concurrent merges cannot collide; Sentinel/OPA policy sets evaluate deterministically between `plan` and `apply`; run logs and state versions live in one audited control plane.
   3. **Zero apply-pipeline boilerplate in application repos:** Every onboarded app repo inherits the exact same PR speculative plan → merge → apply workflow via its `cloud {}` block instead of maintaining custom GitHub Actions apply workflows.
 - **When GitHub Actions triggers runs instead:** Only if an application pipeline genuinely needs tightly coupled build/migration steps around Terraform — and even then, GitHub Actions should trigger a remote run inside HCP Terraform rather than holding AWS credentials on a GitHub runner. (For a future `landing-zone-azure` repo that opts out of HCP Terraform, per [ADR 0005](0005-future-multi-cloud-seams.md), GitHub Actions + Azure Storage remote state is an accepted non-HCP pattern.)
+- **Pending review for application repositories:** See [Proposed ADR 0007](0007-github-actions-terraform-traceback-and-self-service.md) ([#54](https://github.com/erritum-poc-ai/landing-zone-aws/issues/54)) for the evaluation of GitHub Actions ↔ Terraform run traceback and app-team self-service applies while keeping `landing-zone-aws` platform workspaces strictly VCS-driven.
 
 ## Alternatives Considered
 
