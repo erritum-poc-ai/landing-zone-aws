@@ -90,6 +90,16 @@ jobs:
           tflint --init --config="${{ github.workspace }}/.tflint.hcl"
           tflint --config="${{ github.workspace }}/.tflint.hcl" --chdir="${{ matrix.dir }}"
 
+  hcp-probe-stream-tests:
+    name: Test offline HCP probe streaming
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+      - run: node --test scripts/tests/test_hcp_task_probe_stream.mjs
+
   posture-reporter-tests:
     name: Test read-only posture reporter
     runs-on: ubuntu-latest
