@@ -4,6 +4,7 @@ import hmac
 import json
 import os
 import sys
+import types
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -137,6 +138,22 @@ class ProbeTests(unittest.TestCase):
         e = event(payload())
         e["body"] = "x" * (probe.MAX_BODY * 2 + 1)
         self.assertEqual(self.run_event(e)[1], [])
+
+
+class SecretLoaderTests(unittest.TestCase):
+    def test_secret_length_is_enforced_without_logging(self):
+        config = types.ModuleType("botocore.config")
+        config.Config = lambda **kwargs: kwargs
+        botocore = types.ModuleType("botocore")
+        boto3 = types.ModuleType("boto3")
+        secret_client = types.SimpleNamespace(get_secret_value=lambda **kwargs: {"SecretString": "x" * 32})
+        boto3.client = lambda *args, **kwargs: secret_client
+        with patch.dict(sys.modules, {"boto3": boto3, "botocore": botocore, "botocore.config": config}):
+            self.assertEqual(probe._key(CONFIG["HMAC_SECRET_ARN"]), b"x" * 32)
+            for bad in ("x" * 31, "x" * 4097, None):
+                secret_client.get_secret_value = lambda **kwargs: {"SecretString": bad}
+                with self.assertRaises(probe.Invalid):
+                    probe._key(CONFIG["HMAC_SECRET_ARN"])
 
 
 if __name__ == "__main__":
