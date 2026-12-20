@@ -72,9 +72,11 @@ resource "aws_cloudwatch_log_group" "api" {
 
 resource "aws_api_gateway_stage" "probe" {
   # checkov:skip=CKV2_AWS_51: Proposed exception for review: backend client certificates authenticate API Gateway to HTTP backends; this stage uses only a Lambda proxy. Reassess if any HTTP backend is added. This is not inbound HCP authentication.
-  rest_api_id   = aws_api_gateway_rest_api.probe.id
-  deployment_id = aws_api_gateway_deployment.probe.id
-  stage_name    = "probe"
+  # checkov:skip=CKV_AWS_120: Proposed stage-wide exception for review: signed webhook requests can carry a temporary bearer in the body, and cached responses could bypass per-request validation; reassess if routes are added.
+  rest_api_id           = aws_api_gateway_rest_api.probe.id
+  deployment_id         = aws_api_gateway_deployment.probe.id
+  stage_name            = "probe"
+  cache_cluster_enabled = false
   access_log_settings {
     destination_arn = aws_cloudwatch_log_group.api.arn
     format          = jsonencode({ requestId = "$context.requestId", status = "$context.status", method = "$context.httpMethod", responseLength = "$context.responseLength" })
@@ -83,6 +85,7 @@ resource "aws_api_gateway_stage" "probe" {
 }
 
 resource "aws_api_gateway_method_settings" "probe" {
+  # checkov:skip=CKV_AWS_225: Proposed wildcard exception for review: webhook request bodies can carry temporary credentials, and cached responses could bypass validation; reassess if routes or overrides are added.
   rest_api_id = aws_api_gateway_rest_api.probe.id
   stage_name  = aws_api_gateway_stage.probe.stage_name
   method_path = "*/*"

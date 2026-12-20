@@ -21,7 +21,7 @@ The draft currently fails Checkov. An API create-before-destroy lifecycle addres
 | Check | Finding / decision still required |
 | --- | --- |
 | `CKV_AWS_158`, `CKV_AWS_338` | Both log groups need a reviewed KMS and retention decision; the seven-day draft is not a production retention standard. |
-| `CKV_AWS_120`, `CKV_AWS_225` | Stage/method caching is disabled. Determine whether these checks are applicable to credential-bearing POSTs; do not enable response caching merely to satisfy the scanner. |
+| `CKV_AWS_120`, `CKV_AWS_225` | **Proposed exceptions, not yet approved:** webhook request bodies may carry temporary credentials, and a cached **response** could bypass per-request validation. Caching is disabled at the stage and wildcard method settings. These exceptions cover the whole stage and all methods; independently reviewed rationale is applicable to the present Lambda-only webhook. Reassess if any routes or method overrides are added, and add a regression test before unblocking. |
 | `CKV_AWS_73`, `CKV_AWS_50` | API and Lambda tracing are disabled pending verification that tokens and request bodies cannot be captured. |
 | `CKV_AWS_192`, `CKV2_AWS_77` | WAF managed-rule coverage requires review and cost assessment. |
 | `CKV_AWS_272`, `CKV_AWS_116`, `CKV_AWS_173`, `CKV_AWS_117` | Review Lambda code signing, failure handling, environment encryption and network isolation against this synchronous HTTPS probe. A DLQ must not retain callback credentials. |
