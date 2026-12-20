@@ -10,6 +10,8 @@ Can application teams keep HCP Terraform plans, applies and GitHub traceback wit
 
 Keep the rotation pilot below as a fallback for API-driven workspaces and other compatible team-token consumers. Do not roll out a centralized rotator until its effective HCP and GitHub permissions, credential bootstrap, failure recovery and operating cost are agreed. The existing API-driven model remains in effect unless a separate reviewed decision changes it.
 
+For follow-up findings on linking a successful native VCS apply to an artifact deployment, see the [proposed correlation design](hcp-vcs-deployment-correlation.md). That design is unapproved and does not authorize a live change.
+
 ## What the current implementation actually provides
 
 - The reusable workflow's same-repository PR speculative-plan job receives `TF_API_TOKEN`; the push/dispatch plan and apply jobs also receive it. The CI team is configured with `runs = "apply"` on the app workspace. A job intended to create only a speculative plan nevertheless receives an **apply-capable credential**. The later GitHub Environment gate alone is therefore not an authorization boundary around that credential. Repository writers who can modify a same-repo PR workflow may be able to expose or use it; fork restrictions do not solve that trust boundary. Effective HCP permissions were not independently verified in this review.
