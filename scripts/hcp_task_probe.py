@@ -2,9 +2,9 @@
 
 Registration verification handshake behavior is not established. Unsigned requests,
 including any handshake, are rejected; registration interoperability is unverified.
-The handler attempts its callback before returning HTTP 200; HCP documents an initial
-HTTP 200 acknowledgement followed by a callback. This ordering is unverified and
-blocks live deployment until a safe acknowledgement strategy is reviewed and tested.
+The handler attempts its callback before returning HTTP 200. HCP documents an
+initial 200 acknowledgement and a callback, but acceptance of this ordering is
+unverified. This blocks live deployment until a safe strategy is reviewed and tested.
 This is not a production-readiness claim. No plan or configuration is fetched.
 """
 
