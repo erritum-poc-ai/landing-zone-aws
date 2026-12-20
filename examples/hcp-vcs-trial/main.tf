@@ -5,5 +5,5 @@ terraform {
 # Terraform's built-in resource keeps the experiment independent of cloud
 # providers, credentials, and customer infrastructure.
 resource "terraform_data" "trial" {
-  input = "native-vcs-trial-v1"
+  input = "native-vcs-trial-v2"
 }
