@@ -79,7 +79,7 @@ The region-boundary file describes one approved Region. Account opt-in is a sepa
 
 **Global remote state sharing is OFF** across the entire HCP Terraform organisation. App repos are decoupled from landing-zone Terraform state by reading published SSM Parameter Store paths (mirrored in `registry/repos.yaml`).
 
-**CI vs. Execution split ([ADR 0002](decisions/0002-remote-state-and-hcp-workspaces.md#6-execution-boundary-why-plan-and-apply-run-in-hcp-terraform-not-github-actions)):** GitHub Actions runs **credential-free PR checks only** (`fmt`, `validate`, `tflint`, `checkov`, OPA syntax, `no-tfstate`, registry check). **HCP Terraform** owns both remote state and all `terraform plan` / `terraform apply` runs via keyless AWS OIDC (`run_phase:plan` read-only on PRs; `run_phase:apply` after merge + confirmation).
+**CI vs. Execution split ([ADR 0002](decisions/0002-remote-state-and-hcp-workspaces.md#6-execution-boundary-why-plan-and-apply-run-in-hcp-terraform-not-github-actions) & [ADR 0007](decisions/0007-github-actions-terraform-traceback-and-self-service.md)):** For `landing-zone-aws` platform layers, GitHub Actions runs **credential-free PR checks only** (`fmt`, `validate`, `tflint`, `checkov`, OPA syntax, `no-tfstate`, registry check) and **HCP Terraform Standard** (VCS-driven) owns remote state and manually approved applies via keyless AWS OIDC (`run_phase:plan` read-only on PRs; `run_phase:apply` after merge + confirmation). For onboarded **application repositories**, a centralized reusable GitHub Actions workflow orchestrates API-driven remote runs in HCP Terraform Standard via workspace-scoped Team tokens for bidirectional traceback and self-service applies.
 
 ---
 
@@ -131,7 +131,7 @@ Applying Google SRE Workbook practices (non-conflicting with AWS):
 | Amazon Inspector v2 | **OFF** (`enable_inspector = false`) | Variable (per instance/image/function) | Opt-in once compute workloads exist. |
 | Transit Gateway (Phase 2) | **OFF** (`enable_transit_gateway = false`) | ~$36–$50/attachment/mo (estimate) | Hourly charge per VPC attachment + per-GB processing. |
 | NAT Gateway (Phase 2) | **OFF** (`enable_nat_gateway = false`) | ~$33–$45/AZ/mo (estimate) | Hourly charge + data processing. |
-| HCP Terraform | **Free** (POC) -> **Essentials / Standard** | $0 (Free, <=500 RUM) | Free covers <=500 RUM and 1 policy set of 5 policies; custom teams/RBAC requires Essentials; scheduled Health Assessments (drift) requires Standard (see [ADR 0002](decisions/0002-remote-state-and-hcp-workspaces.md)). |
+| HCP Terraform | **Standard** (active) | Per-RUM / Standard plan | Active org uses **HCP Terraform Standard**: unlimited custom Teams/RBAC, continuous Health Assessments (drift detection), unlimited VCS Policy Sets, and 10 concurrent remote runs (see [ADR 0002](decisions/0002-remote-state-and-hcp-workspaces.md) & [ADR 0007](decisions/0007-github-actions-terraform-traceback-and-self-service.md)). |
 
 ---
 
