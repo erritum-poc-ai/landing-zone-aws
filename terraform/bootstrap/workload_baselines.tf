@@ -133,7 +133,7 @@ resource "tfe_variable" "workload_baseline_expected_account_id" {
 
   workspace_id = tfe_workspace.workload_baselines[each.key].id
   key          = "expected_account_id"
-  value        = var.workload_baseline_account_ids[each.key]
+  value_wo     = var.workload_baseline_account_ids[each.key]
   category     = "terraform"
   sensitive    = true
   description  = "Verified 12-digit target workload account ID for provider allowed_account_ids and assume_role."
