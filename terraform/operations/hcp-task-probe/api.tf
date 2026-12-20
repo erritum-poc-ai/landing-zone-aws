@@ -71,6 +71,7 @@ resource "aws_cloudwatch_log_group" "api" {
 }
 
 resource "aws_api_gateway_stage" "probe" {
+  # checkov:skip=CKV2_AWS_51: Proposed exception for review: backend client certificates authenticate API Gateway to HTTP backends; this stage uses only a Lambda proxy. Reassess if any HTTP backend is added. This is not inbound HCP authentication.
   rest_api_id   = aws_api_gateway_rest_api.probe.id
   deployment_id = aws_api_gateway_deployment.probe.id
   stage_name    = "probe"
