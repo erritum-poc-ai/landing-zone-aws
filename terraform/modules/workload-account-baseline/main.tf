@@ -106,7 +106,7 @@ data "aws_iam_policy_document" "github_deploy_trust" {
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${var.github_org}/${var.repo}:environment:${local.github_env_name}"]
+      values   = ["${coalesce(var.github_sub_claim_prefix, "repo:${var.github_org}/${var.repo}")}:environment:${local.github_env_name}"]
     }
   }
 }

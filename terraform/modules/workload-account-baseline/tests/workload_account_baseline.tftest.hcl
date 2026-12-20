@@ -168,3 +168,28 @@ run "prod_requires_plan_apply_split" {
 
   expect_failures = [aws_ssm_parameter.workload_context]
 }
+
+run "immutable_github_oidc_subject_prefix_is_pinned_without_wildcards" {
+  command = plan
+
+  variables {
+    repo                    = "stock-compare"
+    environment             = "dev"
+    owner                   = "@erritum-poc-ai/platform"
+    cost_centre             = "cc-stock-compare"
+    data_classification     = "public"
+    enable_github_oidc      = true
+    github_environment      = "dev"
+    github_sub_claim_prefix = "repo:erritum-poc-ai@368452577/stock-compare@1497209159"
+  }
+
+  assert {
+    condition = anytrue([
+      for cond in data.aws_iam_policy_document.github_deploy_trust[0].statement[0].condition :
+      cond.test == "StringEquals" &&
+      cond.variable == "token.actions.githubusercontent.com:sub" &&
+      contains(cond.values, "repo:erritum-poc-ai@368452577/stock-compare@1497209159:environment:dev")
+    ])
+    error_message = "Immutable GitHub OIDC subject prefix must be pinned via StringEquals."
+  }
+}
