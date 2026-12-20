@@ -23,6 +23,9 @@
  * Timeouts bound awaited I/O, not synchronous parsing or non-cooperative
  * injected functions. Fixed return markers help offline tests only; a streaming client cannot use
  * them to observe post-acknowledgement success or failure.
+ * An injected registration-only mode acknowledges signed bodies without
+ * starting work. It is offline-only, must never be used with an associated run
+ * task, and does not prove that HCP's registration POST is signed or nonempty.
  * No configuration here authorizes deployment or HCP/AWS changes.
  */
 import { createHmac, timingSafeEqual } from 'node:crypto';
@@ -188,10 +191,11 @@ async function request(transport, timeoutMs, method, path, token, body) {
 /** Supply a runtime (e.g. awslambda), config, loadSecret(signal), and transport.
  * Returns a streamifyResponse-wrapped handler; nothing is exported as a live handler.
  */
-export function createProbe({ runtime, config, loadSecret, transport, timeoutMs = TIMEOUT_MS }) {
+export function createProbe({ runtime, config, loadSecret, transport, timeoutMs = TIMEOUT_MS, registrationOnly = false }) {
   validateConfig(config);
   if (!object(runtime) || typeof runtime.streamifyResponse !== 'function' || typeof runtime.HttpResponseStream?.from !== 'function' ||
-      typeof loadSecret !== 'function' || typeof transport !== 'function' || !Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > TIMEOUT_MS) invalid();
+      typeof loadSecret !== 'function' || typeof transport !== 'function' || typeof registrationOnly !== 'boolean' ||
+      !Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > TIMEOUT_MS) invalid();
   // Snapshot configuration so callers cannot mutate expected identity mid-flight.
   const expected = { organization: config.organization, workspace: config.workspace, workspaceId: config.workspaceId };
   return runtime.streamifyResponse(async (event, stream) => {
@@ -215,6 +219,15 @@ export function createProbe({ runtime, config, loadSecret, transport, timeoutMs 
     try {
       const digest = createHmac('sha512', secret).update(raw).digest();
       if (!timingSafeEqual(digest, signature)) invalid();
+    } catch {
+      try { await respond(stream, runtime, 400, timeoutMs); } catch { /* no logs */ }
+      return 'rejected';
+    }
+    if (registrationOnly) {
+      try { await respond(stream, runtime, 200, timeoutMs); } catch { return 'stream_failed'; }
+      return 'registration_ack';
+    }
+    try {
       payload = validatePayload(raw, expected);
     } catch {
       try { await respond(stream, runtime, 400, timeoutMs); } catch { /* no logs */ }

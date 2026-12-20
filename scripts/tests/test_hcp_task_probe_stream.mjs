@@ -20,7 +20,7 @@ const event = (p = payload(), encoded = false) => signed(JSON.stringify(p), enco
 const deferred = () => { let resolve; const promise = new Promise(r => { resolve = r; }); return { promise, resolve }; };
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
-function setup({ transport, loadSecret = async () => KEY, timeoutMs = 200, stream, runtime } = {}) {
+function setup({ transport, loadSecret = async () => KEY, timeoutMs = 200, stream, runtime, registrationOnly = false } = {}) {
   const calls = [];
   const capture = { status: null, body: '' };
   const output = stream ?? new Writable({ write(chunk, _encoding, done) { capture.body += chunk; done(); } });
@@ -28,7 +28,7 @@ function setup({ transport, loadSecret = async () => KEY, timeoutMs = 200, strea
     streamifyResponse(fn) { return fn; },
     HttpResponseStream: { from(s, info) { capture.status = info.statusCode; return s; } },
   };
-  const handler = createProbe({ runtime: runtimeFake, config: CONFIG, loadSecret, timeoutMs, transport: async request => {
+  const handler = createProbe({ runtime: runtimeFake, config: CONFIG, loadSecret, timeoutMs, registrationOnly, transport: async request => {
     calls.push(request);
     return transport ? transport(request) : { status: 200, body: request.method === 'GET' ? metadata() : Buffer.alloc(0) };
   } });
@@ -93,6 +93,30 @@ test('local stream completion precedes GET and PATCH; handler awaits callback', 
   callbackGate.resolve();
   await pending;
   assert.deepEqual(order, ['end-called', 'local-finish', 'GET', 'PATCH', 'handler-return']);
+});
+
+test('offline registration-only mode acknowledges signed requests without processing', async () => {
+  for (const candidate of [signed('{}'), signed('{}', true), signed('not-json'), event()]) {
+    const t = await run(candidate, { registrationOnly: true });
+    assert.deepEqual(t.capture, { status: 200, body: 'Accepted' });
+    assert.equal(t.outcome, 'registration_ack');
+    assert.equal(t.calls.length, 0);
+  }
+  const unsigned = signed('{}');
+  unsigned.headers = {};
+  const tampered = signed('{}');
+  tampered.body += ' ';
+  for (const candidate of [unsigned, tampered]) {
+    const rejected = await run(candidate, { registrationOnly: true });
+    assert.equal(rejected.capture.status, 400);
+    assert.equal(rejected.calls.length, 0);
+  }
+  const unavailable = await run(signed('{}'), {
+    registrationOnly: true, loadSecret: async () => { throw new Error(TOKEN); },
+  });
+  assert.equal(unavailable.capture.status, 503);
+  assert.equal(unavailable.calls.length, 0);
+  assert.equal(unavailable.capture.body.includes(TOKEN), false);
 });
 
 test('invalid or absent signatures and modified raw body cannot trigger a request', async () => {
@@ -245,4 +269,5 @@ test('config is validated and runtime streamifyResponse is used', () => {
   assert.equal(typeof createProbe(required), 'function'); assert.equal(wrapped, true);
   assert.throws(() => createProbe({ ...required, config: { ...CONFIG, workspaceId: WORKSPACE + '\n' } }));
   assert.throws(() => createProbe({ ...required, transport: null }));
+  assert.throws(() => createProbe({ ...required, registrationOnly: 'true' }));
 });

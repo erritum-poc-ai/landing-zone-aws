@@ -15,14 +15,26 @@ resource "aws_api_gateway_resource" "webhook" {
   path_part   = "webhook"
 }
 
+resource "aws_api_gateway_request_validator" "webhook" {
+  name                        = "${local.name}-signature-header"
+  rest_api_id                 = aws_api_gateway_rest_api.probe.id
+  validate_request_body       = false
+  validate_request_parameters = true
+}
+
 # Default to IAM authorization while creating the stage and WAF association.
 # HCP cannot sign IAM requests; public access is a later, separately reviewed
-# transition and the handler MUST verify the signed HCP payload.
+# transition and the handler MUST verify the signed HCP payload. Gateway header
+# validation checks presence only; it does not verify the signature.
 resource "aws_api_gateway_method" "webhook" {
-  rest_api_id   = aws_api_gateway_rest_api.probe.id
-  resource_id   = aws_api_gateway_resource.webhook.id
-  http_method   = "POST"
-  authorization = var.enable_public_post ? "NONE" : "AWS_IAM"
+  rest_api_id          = aws_api_gateway_rest_api.probe.id
+  resource_id          = aws_api_gateway_resource.webhook.id
+  http_method          = "POST"
+  authorization        = var.enable_public_post ? "NONE" : "AWS_IAM"
+  request_validator_id = aws_api_gateway_request_validator.webhook.id
+  request_parameters = {
+    "method.request.header.X-TFC-Task-Signature" = true
+  }
 }
 
 resource "aws_api_gateway_integration" "webhook" {
@@ -45,7 +57,7 @@ resource "aws_lambda_permission" "api" {
 resource "aws_api_gateway_deployment" "probe" {
   rest_api_id = aws_api_gateway_rest_api.probe.id
   triggers = {
-    redeployment = sha1(jsonencode([aws_api_gateway_resource.webhook, aws_api_gateway_method.webhook, aws_api_gateway_integration.webhook]))
+    redeployment = sha1(jsonencode([aws_api_gateway_resource.webhook, aws_api_gateway_request_validator.webhook, aws_api_gateway_method.webhook, aws_api_gateway_integration.webhook]))
   }
   lifecycle {
     create_before_destroy = true
