@@ -20,8 +20,15 @@ Verify the incoming PR includes:
 1. Review the HCP Terraform speculative plan on the PR:
    - Confirms `aws_organizations_account` creation in the right `Workloads/<env>` OU.
    - Confirms SSM Parameter Store entries under `/erritum/repos/<repo>/<env>/*`.
-2. Merge PR -> confirm apply in `erritum-lz-org`.
+2. After merge, review the exact actionable `erritum-lz-org` plan. Confirm & Apply requires separate owner approval; neither a merged PR nor a speculative plan grants that approval.
 3. Record the verified account bindings in the authorized private inventory, not in public Git or comments. Use the [membership and migration standard](../workload-migration.md) to update each environment's stage as its baseline and deployment are verified.
+
+### Resume after a partial Org apply
+
+- **Do not retry vending.** Read the failed HCP run and reconcile the Terraform state addresses with AWS Organizations and the private inventory. Confirm the intended project's status and OU. Verify the management-account SSM publications separately; a parameter containing a deploy-role ARN is not evidence that the role exists in the workload account.
+- For `ssm:DescribeParameters` denials, check the identity that applied, not just the identity that planned. The Org apply role is managed by `erritum-lz-bootstrap`. `DescribeParameters` reads metadata and does not support parameter ARN scoping; the Org policy allows it only in the selected Region via `aws:RequestedRegion`. Keep parameter values and writes scoped to the existing path. Verify the applied role policy as well as the merged code. Neither policy validation nor a successful speculative plan proves the apply path works.
+- Check live values and tags against the approved configuration without exposing them. If a fresh plan proposes replacing tainted parameters that already match, stop and review a state-only reconciliation instead of automatically recreating them. Verify a readable recovery point and workspace locking, journal the narrowed change privately, and get explicit approval before any state operation. Follow the [state recovery runbook](state-break-glass.md) if a restore is needed.
+- After reconciliation, review a fresh plan-only run. Record proposed changes, reported external drift, and whether policy checks actually ran as separate results. A no-change plan is not proof of no drift and is not approval to retry the apply.
 
 ---
 
@@ -33,7 +40,7 @@ For this rollout use the project's selected Region, Sydney (`ap-southeast-2`). C
 
 ## 4. Provision Per-Account Baseline (OIDC, S3 Block & Local SSM)
 
-Use [`terraform/modules/workload-account-baseline/`](../../terraform/modules/workload-account-baseline/) against each newly vended member account with `OrganizationAccountAccessRole`. Pin `expected_account_id` and use the reviewed [Region boundary](../../policies/region-boundary.json) for `selected_region`, `primary_region`, and the AWS provider. The baseline checks the provider Region before publishing account-local metadata.
+Use [`terraform/modules/workload-account-baseline/`](../../terraform/modules/workload-account-baseline/) against the verified member account from a platform-owned root with its own approved remote state. Before planning, inventory existing resources and state ownership; do not create duplicates or import resources without review. Set the root AWS provider's `allowed_account_ids` to the verified member account ID (supplied privately) to fail closed on a wrong account. Also pin the module's `expected_account_id`, but do not rely on it alone: it is a Terraform `check` and reports a warning rather than blocking an apply. Use the reviewed [Region boundary](../../policies/region-boundary.json) for `selected_region`, `primary_region`, and the AWS provider.
 
 1. Creates the HCP Terraform OIDC provider (`https://app.terraform.io`, audience `aws.workload.identity`) and workspace-scoped deploy role(s) pinned to `organization:erritum-poc-ai:project:erritum-workloads:workspace:<repo>-<env>:run_phase:<plan|apply|*>`.
    - For `prod`, `enable_plan_apply_split = true` is enforced by module precondition (separate read-only plan role and least-privilege apply role).
@@ -62,8 +69,4 @@ Add each `<repo>-<env>` entry to `var.workload_workspaces` in `erritum-lz-bootst
 
 ## 6. Hand Off to App Team
 
-Comment on the onboarding PR with:
-- AWS Account ID(s) and IAM Identity Center portal sign-in confirmation.
-- HCP Terraform workspace URL(s).
-- SSM Parameter Store prefix `/erritum/repos/<repo>/<env>/`.
-- Link to [`examples/app-repo-consumer/`](../../examples/app-repo-consumer/).
+In the authorized private handoff, record the verified account binding, IAM Identity Center sign-in confirmation, HCP workspace links, and workload-local SSM prefix. Keep public PR comments limited to public-safe onboarding status and links such as the [`app-repo-consumer` example](../../examples/app-repo-consumer/).
