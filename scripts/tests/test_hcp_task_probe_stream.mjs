@@ -4,7 +4,7 @@ import { createHmac } from 'node:crypto';
 import { Writable } from 'node:stream';
 import { createProbe, HOST, MAX_BODY, MAX_RESPONSE } from '../hcp_task_probe_stream.mjs';
 
-const KEY = 'synthetic-signing-key';
+const KEY = 'synthetic-signing-key-for-tests-only-0000';
 const TOKEN = 'synthetic.token-value';
 const RUN = 'run-abcdefghijklmnop';
 const WORKSPACE = 'ws-abcdefghijklmnop';
@@ -49,9 +49,22 @@ for (const encoded of [false, true]) {
       { method: 'GET', host: HOST, path: `/api/v2/runs/${RUN}` },
       { method: 'PATCH', host: HOST, path: PATH },
     ]);
-    assert.equal(JSON.parse(t.calls[1].body).data.attributes.status, 'passed');
+    assert.equal(t.calls[0].token, TOKEN);
+    assert.equal(t.calls[1].token, TOKEN);
+    assert.deepEqual(JSON.parse(t.calls[1].body), { data: { type: 'task-results', attributes: {
+      status: 'passed', message: 'Credential capability probe passed',
+    } } });
   });
 }
+
+test('accepts independently generated synthetic HMAC fixture', async () => {
+  // Fixture generated independently with Python's standard hmac implementation.
+  const signature = 'ee8158fda3bc34ded3c805343309b0ecba865f1a0b2379925f4f60219a115791b9a4625adeae250a9dbe72acd71b5764529461af99c6c521eaabbb5fdb034a50';
+  const e = { headers: { 'X-TFC-Task-Signature': signature }, body: JSON.stringify(payload()), isBase64Encoded: false };
+  const t = await run(e);
+  assert.equal(t.capture.status, 200);
+  assert.equal(t.outcome, 'probe_passed');
+});
 
 test('local stream completion precedes GET and PATCH; handler awaits callback', async () => {
   const finishGate = deferred();
@@ -166,6 +179,17 @@ test('bad metadata, oversized body, non-200, and timeout yield failed callback',
   }
 });
 
+test('near-limit metadata remains bounded and is parsed', async () => {
+  const large = Buffer.from(JSON.stringify({ data: { id: RUN, type: 'runs', attributes: {
+    source: 'api', 'is-destroy': false, padding: 'x'.repeat(MAX_RESPONSE - 512),
+  } } }));
+  assert.ok(large.length < MAX_RESPONSE);
+  const t = await run(event(), { transport: async ({ method }) => ({
+    status: 200, body: method === 'GET' ? large : Buffer.alloc(0),
+  }) });
+  assert.equal(t.outcome, 'probe_passed');
+});
+
 test('non-200 callback and callback exception are not reported as success', async () => {
   for (const failure of ['status', 'exception']) {
     const t = await run(event(), { transport: ({ method }) => {
@@ -185,7 +209,7 @@ test('secret loader and downstream exceptions do not leak into response or conso
   console.log = console.error = console.warn = (...args) => logged.push(args.join(' '));
   try {
     const a = await run(event(), { loadSecret: async () => { throw new Error(secretText); } });
-    assert.deepEqual(a.capture, { status: 400, body: 'Rejected' });
+    assert.deepEqual(a.capture, { status: 503, body: 'Rejected' });
     assert.equal(a.calls.length, 0);
     const b = await run(event(), { transport: async () => { throw new Error(secretText); } });
     assert.deepEqual(b.capture, { status: 200, body: 'Accepted' });
@@ -198,11 +222,14 @@ test('secret loader and downstream exceptions do not leak into response or conso
 });
 
 test('secret loader timeout rejects without network, callback timeout is awaited', async () => {
+  const short = await run(event(), { loadSecret: async () => 'too-short' });
+  assert.equal(short.capture.status, 503);
+  assert.equal(short.calls.length, 0);
   let aborted = false;
   const a = await run(event(), { timeoutMs: 15, loadSecret: signal => {
     signal.addEventListener('abort', () => { aborted = true; }); return new Promise(() => {});
   } });
-  assert.equal(aborted, true); assert.equal(a.capture.status, 400); assert.equal(a.calls.length, 0);
+  assert.equal(aborted, true); assert.equal(a.capture.status, 503); assert.equal(a.calls.length, 0);
   let callbackAborted = false;
   const b = await run(event(), { timeoutMs: 15, transport: ({ method, signal }) => {
     if (method === 'GET') return { status: 200, body: metadata() };

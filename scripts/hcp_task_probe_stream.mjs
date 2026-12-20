@@ -20,8 +20,8 @@
  * It must send Authorization: Bearer <token> and Accept: application/vnd.api+json,
  * plus Content-Type: application/vnd.api+json for PATCH. These requirements
  * are not implemented or verified by this offline prototype.
- * A timeout cannot force an injected function that ignores its signal to stop.
- * Fixed return markers help offline tests only; a streaming client cannot use
+ * Timeouts bound awaited I/O, not synchronous parsing or non-cooperative
+ * injected functions. Fixed return markers help offline tests only; a streaming client cannot use
  * them to observe post-acknowledgement success or failure.
  * No configuration here authorizes deployment or HCP/AWS changes.
  */
@@ -196,10 +196,23 @@ export function createProbe({ runtime, config, loadSecret, transport, timeoutMs 
   const expected = { organization: config.organization, workspace: config.workspace, workspaceId: config.workspaceId };
   return runtime.streamifyResponse(async (event, stream) => {
     let payload;
+    let raw;
+    let signature;
     try {
-      const { raw, signature } = requestBytes(event);
-      const secret = await bounded(signal => loadSecret(signal), timeoutMs);
-      if (typeof secret !== 'string' || Buffer.byteLength(secret, 'utf8') < 1 || Buffer.byteLength(secret, 'utf8') > 4096) invalid();
+      ({ raw, signature } = requestBytes(event));
+    } catch {
+      try { await respond(stream, runtime, 400, timeoutMs); } catch { /* no logs */ }
+      return 'rejected';
+    }
+    let secret;
+    try {
+      secret = await bounded(signal => loadSecret(signal), timeoutMs);
+      if (typeof secret !== 'string' || Buffer.byteLength(secret, 'utf8') < 32 || Buffer.byteLength(secret, 'utf8') > 4096) invalid();
+    } catch {
+      try { await respond(stream, runtime, 503, timeoutMs); } catch { /* no logs */ }
+      return 'unavailable';
+    }
+    try {
       const digest = createHmac('sha512', secret).update(raw).digest();
       if (!timingSafeEqual(digest, signature)) invalid();
       payload = validatePayload(raw, expected);

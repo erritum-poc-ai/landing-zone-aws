@@ -97,7 +97,7 @@ def _key(arn):
 
     client = boto3.client("secretsmanager", config=Config(connect_timeout=3, read_timeout=3, retries={"total_max_attempts": 1}))
     secret = client.get_secret_value(SecretId=arn).get("SecretString")
-    if not isinstance(secret, str) or not 1 <= len(secret.encode("utf-8")) <= 4096:
+    if not isinstance(secret, str) or not 32 <= len(secret.encode("utf-8")) <= 4096:
         raise Invalid()
     return secret.encode("utf-8")
 

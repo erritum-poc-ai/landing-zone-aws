@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import hcp_task_probe as probe
 
 
-KEY = b"synthetic-signing-key"
+KEY = b"synthetic-signing-key-for-tests-only-0000"
 TOKEN = "synthetic.token-value"
 RUN = "run-abcdefghijklmnop"
 RESULT = "taskrs-abcdefghijklmnop"
