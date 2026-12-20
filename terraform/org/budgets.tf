@@ -54,3 +54,75 @@ resource "aws_budgets_budget" "org_poc_monthly" {
     subscriber_email_addresses = [var.budget_alert_email]
   }
 }
+
+# ------------------------------------------------------------------------------
+# Optional Per-Workload Monthly Alert-Only Budgets (LinkedAccount-scoped)
+# ------------------------------------------------------------------------------
+# Alert-only cost budgets (no budget actions / hard caps) matching the baseline
+# 50% actual, 80% actual+forecast, and 100% actual+forecast thresholds.
+resource "aws_budgets_budget" "workload_monthly" {
+  for_each = var.workload_budgets
+
+  name         = "${var.naming_prefix}-${each.key}-monthly"
+  budget_type  = "COST"
+  limit_amount = each.value.limit_amount
+  limit_unit   = upper(each.value.limit_unit)
+  time_unit    = "MONTHLY"
+
+  cost_filter {
+    name   = "LinkedAccount"
+    values = [try(module.workload_accounts[each.key].account_id, "")]
+  }
+
+  notification {
+    comparison_operator        = "GREATER_THAN"
+    threshold                  = 50
+    threshold_type             = "PERCENTAGE"
+    notification_type          = "ACTUAL"
+    subscriber_email_addresses = [var.budget_alert_email]
+  }
+
+  notification {
+    comparison_operator        = "GREATER_THAN"
+    threshold                  = 80
+    threshold_type             = "PERCENTAGE"
+    notification_type          = "ACTUAL"
+    subscriber_email_addresses = [var.budget_alert_email]
+  }
+
+  notification {
+    comparison_operator        = "GREATER_THAN"
+    threshold                  = 80
+    threshold_type             = "PERCENTAGE"
+    notification_type          = "FORECASTED"
+    subscriber_email_addresses = [var.budget_alert_email]
+  }
+
+  notification {
+    comparison_operator        = "GREATER_THAN"
+    threshold                  = 100
+    threshold_type             = "PERCENTAGE"
+    notification_type          = "ACTUAL"
+    subscriber_email_addresses = [var.budget_alert_email]
+  }
+
+  notification {
+    comparison_operator        = "GREATER_THAN"
+    threshold                  = 100
+    threshold_type             = "PERCENTAGE"
+    notification_type          = "FORECASTED"
+    subscriber_email_addresses = [var.budget_alert_email]
+  }
+
+  lifecycle {
+    precondition {
+      condition     = contains(keys(var.workload_accounts), each.key)
+      error_message = "Every key in workload_budgets must match an active entry in workload_accounts."
+    }
+
+    precondition {
+      condition     = var.budget_alert_email != ""
+      error_message = "Set budget_alert_email via a sensitive HCP workspace variable before creating workload budgets."
+    }
+  }
+}
