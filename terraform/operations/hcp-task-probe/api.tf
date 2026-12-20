@@ -3,6 +3,9 @@ resource "aws_api_gateway_rest_api" "probe" {
   endpoint_configuration {
     types = ["REGIONAL"]
   }
+  lifecycle {
+    create_before_destroy = true
+  }
   depends_on = [terraform_data.review_only]
 }
 

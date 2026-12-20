@@ -16,11 +16,10 @@ The selected target is stock-compare dev, Region `ap-southeast-2`; independently
 
 ## Open static-analysis findings
 
-The draft currently fails Checkov. Do not suppress these simply to make CI green; each needs remediation or an explicitly reviewed exception before any proposed deployment. In particular, caching signed webhook traffic or logging/tracing bearer-bearing payloads can create new security risks.
+The draft currently fails Checkov. An API create-before-destroy lifecycle addresses `CKV_AWS_237`, but endpoint replacement and WAF association behavior remain unverified. Do not suppress the remaining findings simply to make CI green; each needs remediation or an explicitly reviewed exception before any proposed deployment. In particular, caching signed webhook traffic or logging/tracing bearer-bearing payloads can create new security risks.
 
 | Check | Finding / decision still required |
 | --- | --- |
-| `CKV_AWS_237` | API Gateway create-before-destroy lifecycle and replacement behavior. |
 | `CKV_AWS_158`, `CKV_AWS_338` | Both log groups need a reviewed KMS and retention decision; the seven-day draft is not a production retention standard. |
 | `CKV_AWS_120`, `CKV_AWS_225` | Stage/method caching is disabled. Determine whether these checks are applicable to credential-bearing POSTs; do not enable response caching merely to satisfy the scanner. |
 | `CKV_AWS_73`, `CKV_AWS_50` | API and Lambda tracing are disabled pending verification that tokens and request bodies cannot be captured. |
