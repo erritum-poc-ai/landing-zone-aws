@@ -70,11 +70,11 @@ Even with PRs #44–#52 merged, onboarding the **next** single `dev` environment
 
 ---
 
-## 4. Recommendation
+## 4. Agreed Decision (Option B + Path 3A on HCP Standard)
 
-Adopt a **two-part recommendation**: execute **four no-regret simplifications immediately** (from Option A + Option C's profiles/modules) before Wave 2 (`abs-explorer`), and make **one explicit owner decision** on **Option B (shared `dev` account vs. dedicated `dev` account)**.
+Adopt **Option B** for `dev` account isolation alongside **four immediate simplifications** (and **Path 3A** from [ADR 0007](../decisions/0007-github-actions-terraform-traceback-and-self-service.md) on **HCP Terraform Standard**):
 
-### 4.1 Immediate improvements (recommended regardless of account model)
+### 4.1 Immediate improvements (before Wave 2 / `abs-explorer`)
 
 1. **Replace bespoke `iam-apply-policy.example.json` round-trips with versioned IAM permission profiles in `workload-account-baseline`**
    - Add an `iam_profiles = list(string)` input to `terraform/modules/workload-account-baseline` (and `terraform/workload-baseline`) with pre-reviewed, IAM Access Analyzer–validated profiles scoped to `${var.naming_prefix}-${var.repo}-${var.environment}-*` resource prefixes:
@@ -101,35 +101,35 @@ Adopt a **two-part recommendation**: execute **four no-regret simplifications im
      - Generates the app repo's `.landing-zone.json`, `infra/` consumer scaffold, and starter GitHub Actions workflow (aligned with [#54](https://github.com/erritum-poc-ai/landing-zone-aws/issues/54)).
    - Offer optional opinionated Terraform modules (e.g., `modules/app-spa-hosting` and `modules/app-http-api`) so app repos can instantiate a compliant, tagged, alarm-wired SPA + API in ~30 lines instead of ~350 lines of boilerplate.
 
-5. **Pair onboarding with self-service app applies ([#54](https://github.com/erritum-poc-ai/landing-zone-aws/issues/54))**
-   - Removing the platform-team handoff for routine app-repo `dev` plans/applies cuts the remaining human wait cycles in half.
+5. **Pair onboarding with self-service app applies on HCP Standard ([ADR 0007](../decisions/0007-github-actions-terraform-traceback-and-self-service.md))**
+   - Removing the platform-team handoff for routine app-repo `dev` plans/applies (auto-applying `dev` after reviewed PR merge to `main` via Path 3A) cuts the remaining human wait cycles in half.
 
-### 4.2 Explicit Owner Decision Gate: Shared `dev` Account (Option B) vs. Dedicated `dev` Account (Option A)
+### 4.2 Agreed Account Isolation Policy: **Option B (Shared `dev` Account + Dedicated `prod`/Sensitive Accounts)**
 
-| Question | Option A (Dedicated `dev` account per repo) | Option B (Shared `erritum-workloads-dev` account for `public`/`internal` dev; dedicated accounts for `prod` & sensitive workloads) |
-| --- | --- | --- |
-| **When to pick** | You want every `dev` pilot to mirror `prod`'s exact account isolation and don't mind ~1 Organizations vending + baseline cycle per new repo. | You expect to onboard multiple small/experimental repos (`abs-explorer`, dashboards, POCs) quickly and want a new `dev` app online in **under 30 minutes** without creating a new AWS account, email alias, and baseline workspace each time. |
-| **Guardrails required** | Existing account-level SCPs + `workload-account-baseline`. | Mandatory IAM permissions boundary per app restricting writes to `${prefix}-${repo}-dev-*` resources and `/erritum/repos/${repo}/dev/*` SSM paths; mandatory `cost-centre` tags for AWS Cost Explorer split; **strict rule that `prod` and `confidential`/`restricted` workloads ALWAYS get dedicated AWS accounts**. |
-| **Recommendation** | Safe default if onboarding `<3` repos/year. | **Recommended if onboarding `>=3` repos/year** — gives the single biggest reduction in onboarding friction while preserving hard account isolation for `prod`. |
+- **Shared `erritum-workloads-dev` account** for `public` and `internal` `dev` workloads starting with Wave 2 (`abs-explorer-dev` and future `dev` repos):
+  - Enforces a mandatory per-app IAM permissions boundary restricting writes strictly to `erritum-<repo>-dev-*` resources and `/erritum/repos/<repo>/dev/*` SSM paths.
+  - Enforces mandatory `cost-centre` tags for AWS Cost Explorer attribution.
+  - Keeps existing `erritum-stock-compare-dev` as-is (no disruptive teardown/move).
+- **Dedicated AWS accounts remain strictly mandatory** for every `prod` environment and for any `confidential` or `restricted` workload in any environment.
 
 ---
 
-## 5. Target Onboarding Flow (After Recommendations + #54)
+## 5. Target Onboarding Flow (Option B + Path 3A)
 
-With Section 4.1 + #54 implemented (and Option B chosen for non-sensitive `dev`), onboarding a new `dev` app drops from **10 sequential steps across 5–7 workspaces** to **3 steps**:
+With Section 4.1, Option B, and [ADR 0007](../decisions/0007-github-actions-terraform-traceback-and-self-service.md) (Path 3A) implemented, onboarding a new `dev` app drops from **10 sequential steps across 5–7 workspaces** to **3 steps**:
 
 1. **App team opens 1 PR in `landing-zone-aws`** (generated by `scripts/onboard_workload.py`): registers the repo in `registry/repos.yaml` and selects `iam_profiles` (e.g., `["spa-cloudfront-s3", "http-api-lambda-apigw"]`).
-2. **Platform reviews, merges, and runs 1 apply** (provisions the app's prefix-scoped OIDC role + SSM parameters + workspace/state registration; notifications/backup/posture stay in sync automatically).
-3. **App team opens 1 PR in their own repo** using the scaffolded `infra/` + reusable GitHub Actions workflow: PR runs static checks + speculative plan with traceback; merge deploys both infra and artifacts via GitHub Actions without waiting on the platform team.
+2. **Platform reviews, merges, and applies** (provisions the app's prefix-scoped OIDC role + SSM parameters in `erritum-workloads-dev` and its `<repo>-dev` HCP workspace + scoped `team-<repo>-dev` HCP team; notifications/backup/posture stay in sync automatically).
+3. **App team opens 1 PR in their own repo** using the scaffolded `infra/` + centralized reusable GitHub Actions workflow (`reusable-app-terraform.yml`): PR runs static checks + HCP speculative plan with direct Run ID/URL traceback; after PR review and merge to `main`, `dev` auto-applies in HCP Standard and chains directly into SSM-driven artifact deployment without waiting on the platform team.
 
-For `prod` (or dedicated-account onboarding under Option A), only one extra step is inserted before Step 2: `erritum-lz-org` account vending + linked-account budget.
+For `prod` (or sensitive dedicated-account workloads), one extra step is inserted before Step 2 (`erritum-lz-org` dedicated account vending + linked-account budget) and `prod` applies require explicit GitHub Environment reviewer approval.
 
 ---
 
-## 6. Proposed Follow-Up Implementation Backlog (Pending Owner Sign-Off)
+## 6. Implementation Backlog (Approved Direction: Option B + Path 3A)
 
-1. Owner decision on **Option A vs. Option B** for `dev` accounts (and on **Path 3A vs. 3B** in [Proposed ADR 0007](../decisions/0007-github-actions-terraform-traceback-and-self-service.md)).
-2. Add versioned `iam_profiles` (`spa-cloudfront-s3`, `http-api-lambda-apigw`, `scheduled-job`) to `terraform/modules/workload-account-baseline` with `aws accessanalyzer validate-policy` tests.
-3. Convert `stock-compare`'s `deploy-dev.yml` to read `/erritum/repos/stock-compare/dev/deploy/*` from SSM as the reference pattern.
-4. Wire `bootstrap` → `notifications`, `state-backup`, and `posture` workspace lists dynamically (removing manual allowlist drift).
-5. Add `scripts/onboard_workload.py` scaffolder and update `docs/onboarding-a-repo.md` + `docs/runbooks/onboarding-a-repo.md` before Wave 2 (`abs-explorer`).
+1. Add versioned `iam_profiles` (`spa-cloudfront-s3`, `http-api-lambda-apigw`, `scheduled-job`) and per-app IAM permissions boundary support to `terraform/modules/workload-account-baseline` with mock tests and `aws accessanalyzer validate-policy` checks.
+2. Add opt-in per-app scoped `tfe_team` + `tfe_team_access` (`create_ci_team`) and single-pass `notifications` + `managed_backup_workspaces` outputs to `terraform/bootstrap`.
+3. Add centralized reusable GitHub Actions workflow (`.github/workflows/reusable-app-terraform.yml`) implementing ADR 0007 Path 3A (`hashicorp/tfc-workflows-github`, PR speculative plan traceback, `dev` auto-apply on merge to `main`, `prod` Environment approval gate).
+4. Add `scripts/onboard_workload.py` scaffolder (with unit tests) and update `docs/onboarding-a-repo.md` + `docs/runbooks/onboarding-a-repo.md`.
+5. Convert `stock-compare`'s `deploy-dev.yml` to SSM deploy-target discovery and pilot Path 3A on `stock-compare-dev` before Wave 2 (`abs-explorer`).

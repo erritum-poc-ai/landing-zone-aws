@@ -12,7 +12,7 @@ All significant architectural decisions for `landing-zone-aws` are recorded here
 | [0004](0004-oidc-dynamic-provider-credentials.md) | HCP Terraform OIDC Dynamic Provider Credentials | Accepted |
 | [0005](0005-future-multi-cloud-seams.md) | Provider-Agnostic Seams for Future Multi-Cloud (`landing-zone-azure` / GCP) | Accepted |
 | [0006](0006-automated-dependency-updates.md) | Automated Dependency Updates (Dependabot) | Accepted |
-| [0007](0007-github-actions-terraform-traceback-and-self-service.md) | GitHub Actions Traceback & App-Team Self-Service Terraform Applies | Proposed |
+| [0007](0007-github-actions-terraform-traceback-and-self-service.md) | GitHub Actions Traceback & App-Team Self-Service Terraform Applies (HCP Standard) | Accepted |
 
 ---
 
