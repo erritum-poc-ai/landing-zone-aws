@@ -96,3 +96,23 @@ run "invalid_assume_role_name_is_rejected" {
 
   expect_failures = [var.assume_role_name]
 }
+
+run "iam_profiles_and_permissions_boundary_propagate_to_baseline_module" {
+  command = plan
+
+  variables {
+    repo                        = "abs-explorer"
+    environment                 = "dev"
+    owner                       = "@erritum-poc-ai/platform"
+    cost_centre                 = "cc-abs-explorer"
+    data_classification         = "public"
+    expected_account_id         = "222222222222"
+    create_permissions_boundary = true
+    iam_profiles                = ["ssm-deploy-targets", "scheduled-job"]
+  }
+
+  assert {
+    condition     = toset(output.attached_iam_profiles) == toset(["ssm-deploy-targets", "scheduled-job"])
+    error_message = "workload-baseline root must propagate iam_profiles to the baseline module."
+  }
+}

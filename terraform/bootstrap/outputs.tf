@@ -40,6 +40,16 @@ output "workload_hcp_workspace_ids" {
   value       = { for k, ws in tfe_workspace.workloads : k => ws.id }
 }
 
+output "workload_ci_team_ids" {
+  description = "Created per-workspace HCP CI Team IDs (ADR 0007 Path 3A) keyed by '<repo>-<env>'."
+  value       = { for k, team in tfe_team.workload_ci : k => team.id }
+}
+
+output "managed_backup_workspaces" {
+  description = "Authoritative map of all HCP workspace names to IDs enrolled in read-only state-backup-readers."
+  value       = local.backup_read_workspace_ids
+}
+
 output "workload_baseline_hcp_workspace_ids" {
   description = "Created platform workload-baseline HCP Terraform workspace IDs keyed by '<repo>-<env>'."
   value       = { for k, ws in tfe_workspace.workload_baselines : k => ws.id }

@@ -152,3 +152,53 @@ run "workload_vcs_requires_installation" {
 
   expect_failures = [tfe_workspace.workloads]
 }
+
+run "workload_ci_team_provisions_scoped_apply_team_without_org_access" {
+  command = plan
+
+  override_resource {
+    target = tfe_workspace.workloads["stock-compare-dev"]
+    values = { id = "ws-5555555555555551" }
+  }
+
+  variables {
+    workload_workspaces = {
+      "stock-compare-dev" = {
+        repo           = "stock-compare"
+        environment    = "dev"
+        apply_role_arn = "arn:aws:iam::333333333333:role/erritum/hcp-workspaces/erritum-stock-compare-dev-hcp-deploy-apply"
+        plan_role_arn  = "arn:aws:iam::333333333333:role/erritum/hcp-workspaces/erritum-stock-compare-dev-hcp-deploy-plan"
+        vcs_enabled    = false
+        create_ci_team = true
+      }
+    }
+  }
+
+  assert {
+    condition     = length(tfe_team.workload_ci) == 1 && tfe_team.workload_ci["stock-compare-dev"].name == "team-stock-compare-dev-ci" && tfe_team.workload_ci["stock-compare-dev"].visibility == "secret" && tfe_team.workload_ci["stock-compare-dev"].allow_member_token_management == false
+    error_message = "create_ci_team = true must provision a secret per-workspace HCP CI team with member token management disabled."
+  }
+
+  assert {
+    condition     = tfe_team_access.workload_ci["stock-compare-dev"].permissions[0].runs == "apply" && tfe_team_access.workload_ci["stock-compare-dev"].permissions[0].variables == "none" && tfe_team_access.workload_ci["stock-compare-dev"].permissions[0].state_versions == "read-outputs"
+    error_message = "Workload CI team access must grant only runs=apply and state_versions=read-outputs with no variable write access."
+  }
+}
+
+run "workload_ci_team_rejects_simultaneous_vcs_trigger" {
+  command = plan
+
+  variables {
+    workload_workspaces = {
+      "stock-compare-dev" = {
+        repo           = "stock-compare"
+        environment    = "dev"
+        apply_role_arn = "arn:aws:iam::333333333333:role/example"
+        vcs_enabled    = true
+        create_ci_team = true
+      }
+    }
+  }
+
+  expect_failures = [var.workload_workspaces]
+}

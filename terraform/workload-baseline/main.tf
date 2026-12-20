@@ -48,6 +48,8 @@ module "baseline" {
   plan_managed_policy_arns              = var.plan_managed_policy_arns
   plan_inline_policy_json               = var.plan_inline_policy_json
   permissions_boundary_arn              = var.permissions_boundary_arn
+  create_permissions_boundary           = var.create_permissions_boundary
+  iam_profiles                          = var.iam_profiles
   enable_github_oidc                    = var.enable_github_oidc
   create_github_oidc_provider           = var.create_github_oidc_provider
   existing_github_oidc_provider_arn     = var.existing_github_oidc_provider_arn

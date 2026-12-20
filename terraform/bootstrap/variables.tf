@@ -152,6 +152,7 @@ variable "workload_workspaces" {
     auto_apply        = optional(bool, false)
     vcs_enabled       = optional(bool, false)
     vcs_branch        = optional(string, "main")
+    create_ci_team    = optional(bool, false)
   }))
   default = {}
 
@@ -172,6 +173,14 @@ variable "workload_workspaces" {
       v.environment != "prod" || (v.plan_role_arn != null && v.auto_apply == false)
     ])
     error_message = "Production workload workspaces must supply a dedicated read-only plan_role_arn and set auto_apply = false."
+  }
+
+  validation {
+    condition = alltrue([
+      for k, v in var.workload_workspaces :
+      !(v.create_ci_team && v.vcs_enabled)
+    ])
+    error_message = "Workload workspaces with create_ci_team = true (ADR 0007 GitHub Actions API-driven runs) must set vcs_enabled = false to avoid duplicate runs."
   }
 }
 

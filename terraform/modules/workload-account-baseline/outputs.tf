@@ -37,3 +37,13 @@ output "ssm_parameter_names" {
   description = "Map of published account-local SSM Parameter Store parameter names."
   value       = { for k, p in aws_ssm_parameter.workload_context : k => p.name }
 }
+
+output "permissions_boundary_arn" {
+  description = "Effective IAM permissions boundary ARN attached to workload deploy roles (null when none is configured)."
+  value       = local.effective_boundary_arn
+}
+
+output "attached_iam_profiles" {
+  description = "Sorted list of versioned platform IAM permission profiles attached to this workload's deploy roles."
+  value       = sort(tolist(local.iam_profile_set))
+}

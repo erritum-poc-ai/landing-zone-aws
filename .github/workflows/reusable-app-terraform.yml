@@ -1,0 +1,327 @@
+# ==============================================================================
+# Reusable Application Terraform Workflow (ADR 0007 — Path 3A, HCP Standard)
+# ==============================================================================
+# Provides bidirectional GitHub Actions <-> HCP Terraform traceback and
+# app-team self-service applies without requiring platform-team handoff in HCP.
+#
+# Security guardrails:
+# - Fork PRs run credential-free static checks ONLY (never receive TF_API_TOKEN).
+# - TF_API_TOKEN MUST be a workspace-scoped HCP Team API token (`team-<repo>-<env>-ci`
+#   provisioned by terraform/bootstrap/workloads.tf with create_ci_team = true),
+#   NEVER an `owners` team token or personal user token.
+# - `prod` environments hard-block `auto_apply: true` and require protected
+#   GitHub Environment reviewers on branch `main`.
+# - `landing-zone-aws` platform workspaces MUST NOT use this workflow (they remain
+#   strictly HCP VCS-driven with zero-credential GitHub Actions CI per ADR 0002).
+
+name: Reusable App Terraform (HCP Standard)
+
+on:
+  workflow_call:
+    inputs:
+      workspace:
+        description: "Exact HCP Terraform workspace name (e.g. stock-compare-dev)"
+        type: string
+        required: true
+      environment:
+        description: "Target deployment environment (dev, staging, or prod)"
+        type: string
+        required: true
+      working_directory:
+        description: "Relative path to Terraform root inside the caller repository"
+        type: string
+        default: "infra"
+      hcp_organization:
+        description: "HCP Terraform organization slug"
+        type: string
+        default: "erritum-poc-ai"
+      terraform_version:
+        description: "Pinned Terraform CLI version for static checks"
+        type: string
+        default: "1.17.3"
+      auto_apply:
+        description: "Auto-apply on merge/dispatch after HCP plan & policy checks pass (allowed for dev/sandbox only; hard-blocked on prod)"
+        type: boolean
+        default: false
+    secrets:
+      TF_API_TOKEN:
+        description: "Workspace-scoped HCP Terraform Team API token (team-<repo>-<env>-ci)"
+        required: true
+    outputs:
+      run_id:
+        description: "HCP Terraform Run ID created on push/dispatch"
+        value: ${{ jobs.plan.outputs.run_id }}
+      run_link:
+        description: "Direct HCP Terraform Run URL"
+        value: ${{ jobs.plan.outputs.run_link }}
+      applied:
+        description: "Whether the HCP Terraform apply completed successfully"
+        value: ${{ jobs.apply.outputs.applied }}
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  static-checks:
+    name: Terraform Static Checks (${{ inputs.working_directory }})
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Validate workflow inputs
+        shell: bash
+        run: |
+          case "${{ inputs.environment }}" in
+            dev|staging|prod|sandbox) ;;
+            *)
+              echo "::error::Unsupported environment '${{ inputs.environment }}'. Must be dev, staging, prod, or sandbox."
+              exit 1
+              ;;
+          esac
+          if [ "${{ inputs.environment }}" = "prod" ] && [ "${{ inputs.auto_apply }}" = "true" ]; then
+            echo "::error::auto_apply=true is forbidden for production environments (ADR 0007)."
+            exit 1
+          fi
+
+      - name: Checkout caller repository
+        uses: actions/checkout@v7
+
+      - name: Guard against committed Terraform state files
+        shell: bash
+        run: |
+          if git ls-files '*.tfstate' '*.tfstate.*' | grep -q .; then
+            echo "::error::Terraform state files must never be committed to Git."
+            exit 1
+          fi
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: ${{ inputs.terraform_version }}
+          terraform_wrapper: false
+
+      - name: Terraform fmt check
+        run: terraform fmt -check -recursive -diff "${{ inputs.working_directory }}"
+
+      - name: Terraform init (backend disabled) & validate
+        working-directory: ${{ inputs.working_directory }}
+        run: |
+          terraform init -backend=false -input=false
+          terraform validate
+
+      - name: Setup TFLint
+        uses: terraform-linters/setup-tflint@v6
+        with:
+          tflint_version: v0.66.0
+
+      - name: Run TFLint
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tflint --chdir="${{ inputs.working_directory }}"
+
+  speculative-plan:
+    name: HCP Speculative Plan (${{ inputs.workspace }})
+    needs: static-checks
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      TF_CLOUD_ORGANIZATION: ${{ inputs.hcp_organization }}
+      TF_API_TOKEN: ${{ secrets.TF_API_TOKEN }}
+    steps:
+      - name: Checkout PR branch
+        uses: actions/checkout@v7
+
+      - name: Upload speculative configuration to HCP Terraform
+        id: upload
+        uses: hashicorp/tfc-workflows-github/actions/upload-configuration@v1.3.2
+        with:
+          workspace: ${{ inputs.workspace }}
+          directory: ${{ inputs.working_directory }}
+          speculative: true
+
+      - name: Create speculative plan run in HCP Terraform
+        id: plan-run
+        continue-on-error: true
+        uses: hashicorp/tfc-workflows-github/actions/create-run@v1.3.2
+        with:
+          workspace: ${{ inputs.workspace }}
+          configuration_version: ${{ steps.upload.outputs.configuration_version_id }}
+          plan_only: true
+          message: "PR #${{ github.event.pull_request.number }} (${{ github.sha }}) via GitHub Actions: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+
+      - name: Fetch plan summary counts
+        id: plan-output
+        if: steps.plan-run.outputs.plan_id != ''
+        uses: hashicorp/tfc-workflows-github/actions/plan-output@v1.3.2
+        with:
+          plan: ${{ steps.plan-run.outputs.plan_id }}
+
+      - name: Write GitHub Actions Job Summary (traceback)
+        shell: bash
+        run: |
+          {
+            echo "### HCP Terraform Speculative Plan — \`${{ inputs.workspace }}\`"
+            echo "- **HCP Run ID:** \`${{ steps.plan-run.outputs.run_id }}\`"
+            echo "- **HCP Run URL:** ${{ steps.plan-run.outputs.run_link }}"
+            echo "- **Status:** \`${{ steps.plan-run.outputs.run_status }}\`"
+            echo "- **Plan summary:** +${{ steps.plan-output.outputs.add || 0 }} to add, ~${{ steps.plan-output.outputs.change || 0 }} to change, -${{ steps.plan-output.outputs.destroy || 0 }} to destroy"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upsert PR traceback comment
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const marker = `<!-- hcp-terraform-plan:${{ inputs.workspace }} -->`;
+            const body = [
+              marker,
+              `### HCP Terraform Speculative Plan (\`${{ inputs.workspace }}\`)`,
+              `- **Status:** \`${{ steps.plan-run.outputs.run_status }}\``,
+              `- **Plan:** \`+${{ steps.plan-output.outputs.add || 0 }}\` add, \`~${{ steps.plan-output.outputs.change || 0 }}\` change, \`-${{ steps.plan-output.outputs.destroy || 0 }}\` destroy`,
+              `- **HCP Run:** [\`${{ steps.plan-run.outputs.run_id }}\`](${{ steps.plan-run.outputs.run_link }})`,
+              `- **GitHub Actions Run:** [${context.runId}](${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}) (\`${context.sha.slice(0, 7)}\`)`
+            ].join('\n');
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+            });
+            const existing = comments.find(c => c.body && c.body.includes(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.issue.number,
+                body,
+              });
+            }
+
+      - name: Fail job if speculative plan did not finish cleanly
+        if: steps.plan-run.outputs.run_status != 'planned_and_finished'
+        shell: bash
+        run: |
+          echo "::error::HCP speculative plan ended with status '${{ steps.plan-run.outputs.run_status }}' (${{ steps.plan-run.outputs.run_link }})"
+          exit 1
+
+  plan:
+    name: HCP Plan (${{ inputs.workspace }})
+    needs: static-checks
+    if: >-
+      github.event_name == 'push' ||
+      github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      TF_CLOUD_ORGANIZATION: ${{ inputs.hcp_organization }}
+      TF_API_TOKEN: ${{ secrets.TF_API_TOKEN }}
+    outputs:
+      run_id: ${{ steps.create-run.outputs.run_id }}
+      run_link: ${{ steps.create-run.outputs.run_link }}
+      run_status: ${{ steps.create-run.outputs.run_status }}
+      is_confirmable: ${{ steps.confirmable.outputs.is_confirmable }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Upload configuration to HCP Terraform
+        id: upload
+        uses: hashicorp/tfc-workflows-github/actions/upload-configuration@v1.3.2
+        with:
+          workspace: ${{ inputs.workspace }}
+          directory: ${{ inputs.working_directory }}
+
+      - name: Create HCP Terraform plan run
+        id: create-run
+        uses: hashicorp/tfc-workflows-github/actions/create-run@v1.3.2
+        with:
+          workspace: ${{ inputs.workspace }}
+          configuration_version: ${{ steps.upload.outputs.configuration_version_id }}
+          message: "${{ github.repository }}@${{ github.sha }} (${{ github.actor }}) via GitHub Actions: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+
+      - name: Determine if run is confirmable
+        id: confirmable
+        shell: bash
+        env:
+          RUN_PAYLOAD: ${{ steps.create-run.outputs.payload }}
+        run: |
+          IS_CONFIRMABLE=$(python3 -c 'import json,os; d=json.loads(os.environ["RUN_PAYLOAD"]); print(str(bool(d.get("data",{}).get("attributes",{}).get("actions",{}).get("is-confirmable", False))).lower())')
+          echo "is_confirmable=${IS_CONFIRMABLE}" >> "$GITHUB_OUTPUT"
+
+      - name: Fetch plan summary counts
+        id: plan-output
+        if: steps.create-run.outputs.plan_id != ''
+        uses: hashicorp/tfc-workflows-github/actions/plan-output@v1.3.2
+        with:
+          plan: ${{ steps.create-run.outputs.plan_id }}
+
+      - name: Write GitHub Actions Job Summary (plan traceback)
+        shell: bash
+        run: |
+          {
+            echo "### HCP Terraform Plan — \`${{ inputs.workspace }}\`"
+            echo "- **HCP Run ID:** \`${{ steps.create-run.outputs.run_id }}\`"
+            echo "- **HCP Run URL:** ${{ steps.create-run.outputs.run_link }}"
+            echo "- **Status:** \`${{ steps.create-run.outputs.run_status }}\`"
+            echo "- **Confirmable:** \`${{ steps.confirmable.outputs.is_confirmable }}\`"
+            echo "- **Plan summary:** +${{ steps.plan-output.outputs.add || 0 }} to add, ~${{ steps.plan-output.outputs.change || 0 }} to change, -${{ steps.plan-output.outputs.destroy || 0 }} to destroy"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  apply:
+    name: HCP Apply (${{ inputs.workspace }})
+    needs: plan
+    if: >-
+      needs.plan.outputs.is_confirmable == 'true' &&
+      (inputs.auto_apply == true || inputs.environment != 'dev')
+    runs-on: ubuntu-latest
+    # Protected GitHub Environment:
+    # - `dev`: no required reviewers -> auto-applies immediately after merge to main
+    # - `staging`/`prod`: required reviewers + main-branch restriction gate apply
+    environment:
+      name: ${{ inputs.environment }}
+      url: ${{ needs.plan.outputs.run_link }}
+    permissions:
+      contents: read
+    env:
+      TF_CLOUD_ORGANIZATION: ${{ inputs.hcp_organization }}
+      TF_API_TOKEN: ${{ secrets.TF_API_TOKEN }}
+    outputs:
+      applied: ${{ steps.apply-run.outputs.status == 'Success' }}
+    steps:
+      - name: Enforce non-prod auto-apply rule
+        shell: bash
+        run: |
+          if [ "${{ inputs.environment }}" = "prod" ] && [ "${{ inputs.auto_apply }}" = "true" ]; then
+            echo "::error::auto_apply=true is forbidden for prod (ADR 0007)."
+            exit 1
+          fi
+
+      - name: Confirm and apply exact planned HCP run
+        id: apply-run
+        uses: hashicorp/tfc-workflows-github/actions/apply-run@v1.3.2
+        with:
+          run: ${{ needs.plan.outputs.run_id }}
+          comment: "Confirmed via GitHub Actions (${{ inputs.environment }}) by ${{ github.actor }}: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+
+      - name: Write GitHub Actions Job Summary (apply traceback)
+        shell: bash
+        run: |
+          {
+            echo "### HCP Terraform Apply — \`${{ inputs.workspace }}\`"
+            echo "- **HCP Run ID:** \`${{ needs.plan.outputs.run_id }}\`"
+            echo "- **HCP Run URL:** ${{ needs.plan.outputs.run_link }}"
+            echo "- **Apply status:** \`${{ steps.apply-run.outputs.run_status }}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
