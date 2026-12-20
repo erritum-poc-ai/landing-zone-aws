@@ -142,7 +142,7 @@ def _request(method, path, token, body=None):
         conn.close()
 
 
-def _probe(run_id, token):
+def _probe(run_id, token, workspace_id):
     status, body = _request("GET", "/api/v2/runs/" + run_id, token)
     if status != 200:
         return False
@@ -150,6 +150,13 @@ def _probe(run_id, token):
     if not isinstance(data, dict) or not isinstance(data.get("data"), dict):
         return False
     if data["data"].get("type") != "runs" or data["data"].get("id") != run_id:
+        return False
+    relationships = data["data"].get("relationships")
+    if not isinstance(relationships, dict):
+        return False
+    workspace = relationships.get("workspace")
+    workspace = workspace.get("data") if isinstance(workspace, dict) else None
+    if not isinstance(workspace, dict) or workspace.get("type") != "workspaces" or workspace.get("id") != workspace_id:
         return False
     attributes = data["data"].get("attributes")
     return (isinstance(attributes, dict) and isinstance(attributes.get("source"), str)
@@ -177,7 +184,7 @@ def handler(event, context):
     except Exception:
         return {"statusCode": 400, "body": "Rejected"}
     try:
-        passed = _probe(run_id, token)
+        passed = _probe(run_id, token, workspace_id)
     except Exception:
         passed = False
     try:

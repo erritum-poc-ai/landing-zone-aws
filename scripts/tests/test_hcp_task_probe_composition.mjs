@@ -41,6 +41,7 @@ function makeCase({ registrationOnly = false } = {}) {
         callback(response);
         if (options.method === 'GET') response.write(Buffer.from(JSON.stringify({ data: {
           id: runId, type: 'runs', attributes: { source: 'tfe-configuration-version', 'is-destroy': false },
+          relationships: { workspace: { data: { type: 'workspaces', id: workspaceId } } },
         } })));
         response.complete = true;
         response.end();

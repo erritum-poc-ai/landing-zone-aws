@@ -172,11 +172,13 @@ async function respond(stream, runtime, status, timeoutMs) {
   if (response.writableFinished !== true) invalid();
 }
 
-function validMetadata(status, data, runId) {
+function validMetadata(status, data, runId, workspaceId) {
   if (status !== 200) return false;
   const parsed = strictJson(data);
   const run = parsed?.data;
+  const workspace = run?.relationships?.workspace?.data;
   return object(run) && run.type === 'runs' && run.id === runId && object(run.attributes) &&
+    object(workspace) && workspace.type === 'workspaces' && workspace.id === workspaceId &&
     typeof run.attributes.source === 'string' && run.attributes.source.length > 0 && typeof run.attributes['is-destroy'] === 'boolean';
 }
 
@@ -237,7 +239,7 @@ export function createProbe({ runtime, config, loadSecret, transport, timeoutMs 
     let passed = false;
     try {
       const res = await request(transport, timeoutMs, 'GET', `/api/v2/runs/${payload.runId}`, payload.token);
-      passed = validMetadata(res.status, res.body, payload.runId);
+      passed = validMetadata(res.status, res.body, payload.runId, expected.workspaceId);
     } catch { /* callback reports failure without exposing exception */ }
     const body = Buffer.from(JSON.stringify({ data: { type: 'task-results', attributes: {
       status: passed ? 'passed' : 'failed', message: passed ? 'Credential capability probe passed' : 'Credential capability probe failed',

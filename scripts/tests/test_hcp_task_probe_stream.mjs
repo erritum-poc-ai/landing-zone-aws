@@ -10,7 +10,7 @@ const RUN = 'run-abcdefghijklmnop';
 const WORKSPACE = 'ws-abcdefghijklmnop';
 const PATH = '/api/v2/task-results/5ea8d46c-2ceb-42cd-83f2-82e54697bddd/callback';
 const CONFIG = { organization: 'example', workspace: 'test', workspaceId: WORKSPACE };
-const metadata = () => Buffer.from(JSON.stringify({ data: { id: RUN, type: 'runs', attributes: { source: 'api', 'is-destroy': false } } }));
+const metadata = () => Buffer.from(JSON.stringify({ data: { id: RUN, type: 'runs', attributes: { source: 'api', 'is-destroy': false }, relationships: { workspace: { data: { type: 'workspaces', id: WORKSPACE } } } } }));
 const payload = () => ({ payload_version: 1, stage: 'post_apply', is_speculative: false, organization_name: 'example', workspace_name: 'test', workspace_id: WORKSPACE, run_id: RUN, task_result_id: 'taskrs-abcdefghijklmnop', access_token: TOKEN, task_result_callback_url: `https://${HOST}${PATH}` });
 function signed(raw, encoded = false) {
   const bytes = Buffer.isBuffer(raw) ? raw : Buffer.from(raw);
@@ -185,7 +185,14 @@ test('bad metadata, oversized body, non-200, and timeout yield failed callback',
     { status: 302, body: Buffer.alloc(0) },
     { status: 200, body: Buffer.alloc(MAX_RESPONSE + 1) },
     { status: 200, body: Buffer.from('{') },
-    { status: 200, body: Buffer.from('{"data":{"type":"runs","id":"run-abcdefghijklmnop","attributes":{"source":"api","is-destroy":0}}}') },
+    { status: 200, body: Buffer.from(JSON.stringify({ data: { type: 'runs', id: RUN,
+      attributes: { source: 'api', 'is-destroy': 0 },
+      relationships: { workspace: { data: { type: 'workspaces', id: WORKSPACE } } },
+    } })) },
+    { status: 200, body: Buffer.from(JSON.stringify({ data: { type: 'runs', id: RUN,
+      attributes: { source: 'api', 'is-destroy': false },
+      relationships: { workspace: { data: { type: 'workspaces', id: 'ws-1234567890abcdef' } } },
+    } })) },
     { status: 200, body: Buffer.from('{"data":{"type":"runs","id":"run-abcdefghijklmnop","attributes":{"source":"api","source":"api","is-destroy":false}}}') },
     null,
   ];
@@ -206,7 +213,7 @@ test('bad metadata, oversized body, non-200, and timeout yield failed callback',
 test('near-limit metadata remains bounded and is parsed', async () => {
   const large = Buffer.from(JSON.stringify({ data: { id: RUN, type: 'runs', attributes: {
     source: 'api', 'is-destroy': false, padding: 'x'.repeat(MAX_RESPONSE - 512),
-  } } }));
+  }, relationships: { workspace: { data: { type: 'workspaces', id: WORKSPACE } } } } }));
   assert.ok(large.length < MAX_RESPONSE);
   const t = await run(event(), { transport: async ({ method }) => ({
     status: 200, body: method === 'GET' ? large : Buffer.alloc(0),

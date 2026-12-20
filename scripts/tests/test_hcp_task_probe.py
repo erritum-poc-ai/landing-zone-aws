@@ -26,6 +26,11 @@ def payload():
     return {"payload_version": 1, "stage": "post_apply", "is_speculative": False, "organization_name": "example", "workspace_name": "test", "workspace_id": WORKSPACE, "run_id": RUN, "task_result_id": RESULT, "access_token": TOKEN, "task_result_callback_url": "https://app.terraform.io" + PATH}
 
 
+def metadata(attributes, workspace_id=WORKSPACE, run_id=RUN):
+    return json.dumps({"data": {"id": run_id, "type": "runs", "attributes": attributes,
+                                "relationships": {"workspace": {"data": {"type": "workspaces", "id": workspace_id}}}}}).encode()
+
+
 def event(value, encoded=False):
     raw = json.dumps(value).encode()
     signature = hmac.new(KEY, raw, hashlib.sha512).hexdigest()
@@ -44,7 +49,9 @@ class ProbeTests(unittest.TestCase):
         self.addCleanup(self.key.stop)
         self.addCleanup(self.env.stop)
 
-    def run_event(self, e, get=(200, b'{"data":{"id":"run-abcdefghijklmnop","type":"runs","attributes":{"source":"api","is-destroy":false}}}')):
+    def run_event(self, e, get=None):
+        if get is None:
+            get = (200, metadata({"source": "api", "is-destroy": False}))
         calls = []
         def request(method, path, token, body=None):
             calls.append((method, path, token, body))
@@ -90,11 +97,12 @@ class ProbeTests(unittest.TestCase):
 
     def test_field_types_and_http_failures(self):
         cases = [
-            (200, b'{"data":{"id":"run-abcdefghijklmnop","type":"runs","attributes":{"source":"api","is-destroy":true}}}', "passed"),
-            (200, b'{"data":{"id":"run-abcdefghijklmnop","type":"runs","attributes":{"is-destroy":false}}}', "failed"),
-            (200, b'{"data":{"id":"run-abcdefghijklmnop","type":"runs","attributes":{"source":1,"is-destroy":false}}}', "failed"),
-            (200, b'{"data":{"id":"run-abcdefghijklmnop","type":"runs","attributes":{"source":"api","is-destroy":0}}}', "failed"),
-            (200, b'{"data":{"id":"run-incorrectid12345","type":"runs","attributes":{"source":"api","is-destroy":false}}}', "failed"),
+            (200, metadata({"source": "api", "is-destroy": True}), "passed"),
+            (200, metadata({"is-destroy": False}), "failed"),
+            (200, metadata({"source": 1, "is-destroy": False}), "failed"),
+            (200, metadata({"source": "api", "is-destroy": 0}), "failed"),
+            (200, metadata({"source": "api", "is-destroy": False}, run_id="run-incorrectid12345"), "failed"),
+            (200, metadata({"source": "api", "is-destroy": False}, workspace_id="ws-1234567890abcdef"), "failed"),
             (403, b"", "failed"),
             (302, b"", "failed"),
         ]
@@ -114,7 +122,7 @@ class ProbeTests(unittest.TestCase):
     def test_callback_non_200_is_not_reported_as_success(self):
         def request(method, path, token, body=None):
             if method == "GET":
-                return 200, b'{"data":{"id":"run-abcdefghijklmnop","type":"runs","attributes":{"source":"api","is-destroy":false}}}'
+                return 200, metadata({"source": "api", "is-destroy": False})
             return 403, b""
 
         with patch.object(probe, "_request", side_effect=request):
