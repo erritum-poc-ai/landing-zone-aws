@@ -138,12 +138,28 @@ jobs:
       - name: Checkout PR branch
         uses: actions/checkout@v7
 
+      - name: Stage working directory preserving workspace relative path
+        id: stage
+        shell: bash
+        run: |
+          WD="${{ inputs.working_directory }}"
+          WD="${WD#./}"
+          WD="${WD%/}"
+          if [ -z "$WD" ] || [ "$WD" = "." ]; then
+            echo "upload_dir=." >> "$GITHUB_OUTPUT"
+          else
+            rm -rf .hcp-upload
+            mkdir -p ".hcp-upload/$(dirname "$WD")"
+            cp -a "$WD" ".hcp-upload/$WD"
+            echo "upload_dir=.hcp-upload" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Upload speculative configuration to HCP Terraform
         id: upload
         uses: hashicorp/tfc-workflows-github/actions/upload-configuration@v1.3.2
         with:
           workspace: ${{ inputs.workspace }}
-          directory: ${{ inputs.working_directory }}
+          directory: ${{ steps.stage.outputs.upload_dir }}
           speculative: true
 
       - name: Create speculative plan run in HCP Terraform
@@ -237,12 +253,28 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
+      - name: Stage working directory preserving workspace relative path
+        id: stage
+        shell: bash
+        run: |
+          WD="${{ inputs.working_directory }}"
+          WD="${WD#./}"
+          WD="${WD%/}"
+          if [ -z "$WD" ] || [ "$WD" = "." ]; then
+            echo "upload_dir=." >> "$GITHUB_OUTPUT"
+          else
+            rm -rf .hcp-upload
+            mkdir -p ".hcp-upload/$(dirname "$WD")"
+            cp -a "$WD" ".hcp-upload/$WD"
+            echo "upload_dir=.hcp-upload" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Upload configuration to HCP Terraform
         id: upload
         uses: hashicorp/tfc-workflows-github/actions/upload-configuration@v1.3.2
         with:
           workspace: ${{ inputs.workspace }}
-          directory: ${{ inputs.working_directory }}
+          directory: ${{ steps.stage.outputs.upload_dir }}
 
       - name: Create HCP Terraform plan run
         id: create-run
@@ -257,8 +289,19 @@ jobs:
         shell: bash
         env:
           RUN_PAYLOAD: ${{ steps.create-run.outputs.payload }}
+          RUN_STATUS: ${{ steps.create-run.outputs.run_status }}
         run: |
-          IS_CONFIRMABLE=$(python3 -c 'import json,os; d=json.loads(os.environ["RUN_PAYLOAD"]); print(str(bool(d.get("data",{}).get("attributes",{}).get("actions",{}).get("is-confirmable", False))).lower())')
+          IS_CONFIRMABLE=$(python3 - <<'PY'
+          import json, os
+          d = json.loads(os.environ.get("RUN_PAYLOAD") or "{}")
+          attrs = d.get("data", {}).get("attributes", {})
+          actions = attrs.get("actions") or {}
+          val = actions.get("is-confirmable", actions.get("IsConfirmable"))
+          if val is None:
+              val = os.environ.get("RUN_STATUS", "") in ("planned", "policy_checked", "cost_estimated")
+          print("true" if bool(val) else "false")
+          PY
+          )
           echo "is_confirmable=${IS_CONFIRMABLE}" >> "$GITHUB_OUTPUT"
 
       - name: Fetch plan summary counts
@@ -299,7 +342,7 @@ jobs:
       TF_CLOUD_ORGANIZATION: ${{ inputs.hcp_organization }}
       TF_API_TOKEN: ${{ secrets.TF_API_TOKEN }}
     outputs:
-      applied: ${{ steps.apply-run.outputs.status == 'Success' }}
+      applied: ${{ steps.apply-run.outputs.status == 'Success' && 'true' || 'false' }}
     steps:
       - name: Enforce non-prod auto-apply rule
         shell: bash
