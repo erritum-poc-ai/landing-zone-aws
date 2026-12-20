@@ -133,6 +133,26 @@ resource "aws_wafv2_web_acl_association" "probe" {
   web_acl_arn  = aws_wafv2_web_acl.probe.arn
 }
 
+# HTTP failures do not necessarily increment the Lambda Errors metric because
+# the handler returns fixed 4xx/5xx responses rather than raising exceptions.
+# These alarms intentionally have no notification action until one is approved.
+resource "aws_cloudwatch_metric_alarm" "api" {
+  for_each            = toset(["4XXError", "5XXError"])
+  alarm_name          = "${local.name}-api-${lower(each.key)}"
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  evaluation_periods  = 1
+  metric_name         = each.key
+  namespace           = "AWS/ApiGateway"
+  period              = 60
+  statistic           = "Sum"
+  threshold           = 1
+  treat_missing_data  = "notBreaching"
+  dimensions = {
+    ApiName = aws_api_gateway_rest_api.probe.name
+    Stage   = aws_api_gateway_stage.probe.stage_name
+  }
+}
+
 resource "aws_cloudwatch_metric_alarm" "lambda" {
   for_each            = toset(["Errors", "Throttles"])
   alarm_name          = "${local.name}-${lower(each.key)}"
