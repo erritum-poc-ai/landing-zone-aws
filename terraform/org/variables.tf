@@ -118,6 +118,17 @@ variable "budget_alert_email" {
   sensitive   = true
 }
 
+variable "retiring_workloads" {
+  description = "Existing workload keys whose budget and central routing should be removed before separate AWS Organizations closure. Keep their workload_accounts entries; this input never closes or detaches an account."
+  type        = set(string)
+  default     = []
+
+  validation {
+    condition     = length(setsubtract(var.retiring_workloads, keys(var.workload_accounts))) == 0
+    error_message = "Every retiring workload must retain its workload_accounts entry until its account ownership is separately reconciled."
+  }
+}
+
 variable "workload_budgets" {
   description = <<-EOT
     Optional map of per-workload monthly alert-only AWS Budgets keyed by "<repo>-<env>".
