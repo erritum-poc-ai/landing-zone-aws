@@ -39,6 +39,7 @@ jobs:
           - terraform/identity
           - terraform/security
           - terraform/networking
+          - terraform/workload-baseline
           - terraform/operations/posture
           - terraform/operations/posture-reader
           - terraform/operations/state-backup
@@ -67,7 +68,7 @@ jobs:
         run: terraform validate
 
       - name: Test Terraform using mock providers
-        if: startsWith(matrix.dir, 'terraform/operations/posture') || matrix.dir == 'terraform/operations/state-backup' || matrix.dir == 'terraform/security' || matrix.dir == 'terraform/bootstrap' || matrix.dir == 'terraform/modules/workload-account-baseline'
+        if: startsWith(matrix.dir, 'terraform/operations/posture') || matrix.dir == 'terraform/operations/state-backup' || matrix.dir == 'terraform/security' || matrix.dir == 'terraform/bootstrap' || matrix.dir == 'terraform/modules/workload-account-baseline' || matrix.dir == 'terraform/workload-baseline'
         working-directory: ${{ matrix.dir }}
         run: terraform test -no-color
 

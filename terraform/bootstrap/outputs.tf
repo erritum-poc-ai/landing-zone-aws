@@ -39,3 +39,18 @@ output "workload_hcp_workspace_ids" {
   description = "Created application workload HCP Terraform workspace IDs keyed by '<repo>-<env>'."
   value       = { for k, ws in tfe_workspace.workloads : k => ws.id }
 }
+
+output "workload_baseline_hcp_workspace_ids" {
+  description = "Created platform workload-baseline HCP Terraform workspace IDs keyed by '<repo>-<env>'."
+  value       = { for k, ws in tfe_workspace.workload_baselines : k => ws.id }
+}
+
+output "workload_baseline_roles" {
+  description = "Management Account plan and apply OIDC role ARNs for each workload-baseline workspace."
+  value = {
+    for k, mod in module.workload_baseline_role : k => {
+      plan_role_arn  = mod.plan_role_arn
+      apply_role_arn = mod.deploy_role_arn
+    }
+  }
+}

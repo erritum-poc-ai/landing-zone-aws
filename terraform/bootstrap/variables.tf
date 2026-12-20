@@ -168,3 +168,55 @@ variable "workload_workspaces" {
     error_message = "Production workload workspaces must supply a dedicated read-only plan_role_arn and set auto_apply = false."
   }
 }
+
+variable "workload_baseline_workspaces" {
+  description = <<-EOT
+    Optional map of platform-owned workload-baseline HCP Terraform workspaces keyed by "<repo>-<env>".
+    Each entry provisions an isolated workspace in the landing-zone-aws HCP project targeting
+    terraform/workload-baseline (auto_apply = false, global_remote_state = false, tag "lz-workload-baseline"),
+    read-only state-backup-readers access, and split plan/apply OIDC roles in the Management Account
+    whose only permission is sts:AssumeRole into that exact target account's baseline role.
+    Defaults to empty map so existing bootstrap state is unchanged until opted in.
+  EOT
+  type = map(object({
+    repo                = string
+    environment         = string
+    owner               = optional(string, "@erritum-poc-ai/platform")
+    cost_centre         = string
+    data_classification = string
+    assume_role_name    = optional(string, "OrganizationAccountAccessRole")
+    vcs_enabled         = optional(bool, false)
+    vcs_branch          = optional(string, "main")
+  }))
+  default = {}
+
+  validation {
+    condition = alltrue([
+      for k, v in var.workload_baseline_workspaces :
+      k == "${v.repo}-${v.environment}" &&
+      length(k) <= 38 &&
+      can(regex("^[a-z0-9][a-z0-9-]*$", v.repo)) &&
+      contains(["dev", "staging", "prod", "sandbox"], v.environment) &&
+      can(regex("^[a-z0-9][a-z0-9-]*$", v.cost_centre)) &&
+      !startswith(upper(v.cost_centre), "REPLACE_ME") &&
+      contains(["public", "internal", "confidential", "restricted"], v.data_classification) &&
+      can(regex("^[A-Za-z0-9+=,.@_-]{1,64}$", v.assume_role_name))
+    ])
+    error_message = "Each workload baseline entry must use valid repo/env/cost_centre/data_classification values, a key <= 38 chars matching '<repo>-<env>', and a valid IAM assume_role_name."
+  }
+}
+
+variable "workload_baseline_account_ids" {
+  description = "Sensitive map of '<repo>-<env>' keys to verified 12-digit target workload AWS account IDs (supplied via sensitive HCP workspace variable; never committed to public Git)."
+  type        = map(string)
+  default     = {}
+  sensitive   = true
+
+  validation {
+    condition = alltrue([
+      for _, id in var.workload_baseline_account_ids :
+      can(regex("^[0-9]{12}$", id))
+    ])
+    error_message = "Every value in workload_baseline_account_ids must be a 12-digit AWS account ID."
+  }
+}
