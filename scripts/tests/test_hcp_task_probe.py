@@ -110,6 +110,22 @@ class ProbeTests(unittest.TestCase):
             _, calls = self.run_event(event(payload()), (status, data))
             self.assertEqual(json.loads(calls[-1][3])["data"]["attributes"]["status"], outcome)
 
+    def test_missing_and_malformed_workspace_relationships_fail_closed(self):
+        relationships = [
+            None, [], {}, {"workspace": None}, {"workspace": {"data": None}},
+            {"workspace": {"data": {"type": "other", "id": WORKSPACE}}},
+            {"workspace": {"data": {"type": "workspaces"}}},
+        ]
+        for relation in relationships:
+            document = {"data": {"id": RUN, "type": "runs", "attributes": {"source": "api", "is-destroy": False}}}
+            if relation is not None:
+                document["data"]["relationships"] = relation
+            _, calls = self.run_event(event(payload()), (200, json.dumps(document).encode()))
+            self.assertEqual(json.loads(calls[-1][3])["data"]["attributes"]["status"], "failed")
+        document["data"]["relationships"] = None
+        _, calls = self.run_event(event(payload()), (200, json.dumps(document).encode()))
+        self.assertEqual(json.loads(calls[-1][3])["data"]["attributes"]["status"], "failed")
+
     def test_timeout_failed_callback_and_no_token_leak(self):
         response, calls = self.run_event(event(payload()), TimeoutError(TOKEN))
         self.assertEqual(json.loads(calls[-1][3])["data"]["attributes"]["status"], "failed")

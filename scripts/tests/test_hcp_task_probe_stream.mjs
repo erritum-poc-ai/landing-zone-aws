@@ -210,6 +210,19 @@ test('bad metadata, oversized body, non-200, and timeout yield failed callback',
   }
 });
 
+test('missing and malformed workspace relationships fail closed', async () => {
+  const relationships = [undefined, null, [], {}, { workspace: null }, { workspace: { data: null } },
+    { workspace: { data: { type: 'other', id: WORKSPACE } } },
+    { workspace: { data: { type: 'workspaces' } } }];
+  for (const relation of relationships) {
+    const body = Buffer.from(JSON.stringify({ data: { id: RUN, type: 'runs',
+      attributes: { source: 'api', 'is-destroy': false }, relationships: relation } }));
+    const t = await run(event(), { transport: async ({ method }) => ({ status: 200,
+      body: method === 'GET' ? body : Buffer.alloc(0) }) });
+    assert.equal(JSON.parse(t.calls[1].body).data.attributes.status, 'failed');
+  }
+});
+
 test('near-limit metadata remains bounded and is parsed', async () => {
   const large = Buffer.from(JSON.stringify({ data: { id: RUN, type: 'runs', attributes: {
     source: 'api', 'is-destroy': false, padding: 'x'.repeat(MAX_RESPONSE - 512),
