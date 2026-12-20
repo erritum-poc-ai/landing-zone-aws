@@ -5,6 +5,8 @@
 - **Deciders:** Platform Team (`@erritum-poc-ai/platform`)
 - **Amends:** [ADR 0002](0002-remote-state-and-hcp-workspaces.md) §6 (Execution Boundary for application repositories only; platform layers in `landing-zone-aws` remain strictly VCS-driven)
 
+> **Operational review:** The [token-free and rotation design](../reviews/hcp-token-free-and-rotation-design.md) identifies gaps between this ADR's intended controls and the current workflow. In particular, the same-repository PR plan job receives a team token with workspace apply permission before the later environment-gated apply job. Treat environment isolation, policy-set enforcement and backup coverage as unverified until independently checked. The review is proposed; this ADR's decision is not changed by it.
+
 ---
 
 ## Context
