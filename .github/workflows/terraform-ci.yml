@@ -44,6 +44,7 @@ jobs:
           - terraform/operations/posture
           - terraform/operations/posture-reader
           - terraform/operations/state-backup
+          - terraform/operations/hcp-task-probe
           - terraform/modules/account-vending
           - terraform/modules/workload-account-baseline
           - terraform/modules/workspace-iam-role
@@ -69,7 +70,7 @@ jobs:
         run: terraform validate
 
       - name: Test Terraform using mock providers
-        if: startsWith(matrix.dir, 'terraform/operations/posture') || matrix.dir == 'terraform/operations/state-backup' || matrix.dir == 'terraform/security' || matrix.dir == 'terraform/bootstrap' || matrix.dir == 'terraform/modules/workload-account-baseline' || matrix.dir == 'terraform/workload-baseline' || matrix.dir == 'terraform/cloudflare'
+        if: startsWith(matrix.dir, 'terraform/operations/posture') || matrix.dir == 'terraform/operations/state-backup' || matrix.dir == 'terraform/operations/hcp-task-probe' || matrix.dir == 'terraform/security' || matrix.dir == 'terraform/bootstrap' || matrix.dir == 'terraform/modules/workload-account-baseline' || matrix.dir == 'terraform/workload-baseline' || matrix.dir == 'terraform/cloudflare'
         working-directory: ${{ matrix.dir }}
         run: terraform test -no-color
 
