@@ -98,7 +98,7 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: "24"
-      - run: node --test scripts/tests/test_hcp_task_probe_stream.mjs
+      - run: node --test scripts/tests/test_hcp_task_probe_stream.mjs scripts/tests/test_hcp_task_probe_transport.mjs scripts/tests/test_hcp_task_probe_composition.mjs
 
   posture-reporter-tests:
     name: Test read-only posture reporter
