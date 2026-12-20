@@ -52,6 +52,7 @@ module "baseline" {
   create_github_oidc_provider           = var.create_github_oidc_provider
   existing_github_oidc_provider_arn     = var.existing_github_oidc_provider_arn
   github_org                            = var.github_org
+  github_sub_claim_prefix               = var.github_sub_claim_prefix
   github_environment                    = var.github_environment
   github_deploy_managed_policy_arns     = var.github_deploy_managed_policy_arns
   github_deploy_inline_policy_json      = var.github_deploy_inline_policy_json

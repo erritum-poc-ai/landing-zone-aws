@@ -196,6 +196,12 @@ variable "github_org" {
   default     = "erritum-poc-ai"
 }
 
+variable "github_sub_claim_prefix" {
+  description = "Optional explicit GitHub Actions OIDC subject prefix (e.g. 'repo:org@<id>/repo@<id>' for GitHub immutable OIDC subjects)."
+  type        = string
+  default     = null
+}
+
 variable "github_environment" {
   description = "Exact GitHub Actions environment name pinned in the OIDC sub claim (defaults to var.environment)."
   type        = string

@@ -188,6 +188,17 @@ variable "github_org" {
   default     = "erritum-poc-ai"
 }
 
+variable "github_sub_claim_prefix" {
+  description = "Optional explicit GitHub Actions OIDC subject prefix (e.g. 'repo:org@<id>/repo@<id>' for GitHub immutable OIDC subjects). Defaults to 'repo:<github_org>/<repo>'."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.github_sub_claim_prefix == null || can(regex("^repo:[A-Za-z0-9._@-]+/[A-Za-z0-9._@-]+$", var.github_sub_claim_prefix))
+    error_message = "github_sub_claim_prefix must be null or match 'repo:<org>/<repo>' (optionally with immutable '@<id>' suffixes) and contain no wildcards."
+  }
+}
+
 variable "github_environment" {
   description = "Exact GitHub Actions environment name pinned in the OIDC sub claim (defaults to var.environment; e.g. set 'production' when AWS env is 'prod')."
   type        = string
