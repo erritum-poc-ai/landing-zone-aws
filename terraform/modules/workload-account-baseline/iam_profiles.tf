@@ -57,6 +57,7 @@ data "aws_iam_policy_document" "workload_permissions_boundary" {
       "scheduler:GetSchedule",
       "scheduler:GetScheduleGroup",
       "scheduler:ListTagsForResource",
+      "ssm:DescribeParameters",
       "ssm:GetParameter",
       "ssm:GetParameters",
       "ssm:GetParametersByPath",
@@ -190,6 +191,7 @@ resource "aws_iam_policy" "workload_permissions_boundary" {
 data "aws_iam_policy_document" "profile_ssm_deploy_targets_hcp" {
   count = contains(local.iam_profile_set, "ssm-deploy-targets") ? 1 : 0
 
+  # checkov:skip=CKV_AWS_356:ssm:DescribeParameters reads metadata after PutParameter and does not support resource-level ARN scoping; constrained by aws:RequestedRegion (mirrors PR #45).
   statement {
     sid    = "ManageAppDeployTargetSSMParameters"
     effect = "Allow"
@@ -205,6 +207,18 @@ data "aws_iam_policy_document" "profile_ssm_deploy_targets_hcp" {
     resources = [
       "arn:aws:ssm:${var.selected_region}:${local.account_id}:parameter/${local.ssm_prefix_without_ls}/deploy/*"
     ]
+  }
+
+  statement {
+    sid       = "DescribeSSMParametersInSelectedRegion"
+    effect    = "Allow"
+    actions   = ["ssm:DescribeParameters"]
+    resources = ["*"]
+    condition {
+      test     = "StringEquals"
+      variable = "aws:RequestedRegion"
+      values   = [var.selected_region]
+    }
   }
 }
 
