@@ -38,6 +38,16 @@ class ProbeGuardTests(unittest.TestCase):
             with self.assertRaisesRegex(guard.GuardError, "JSON Terraform"):
                 guard.load_documents(directory)
 
+    def test_log_retention_or_encryption_change_requires_review(self):
+        log_group = find_resource(self.documents, "aws_cloudwatch_log_group", "probe")
+        log_group["retention_in_days"] = [1]
+        with self.assertRaisesRegex(guard.GuardError, "log retention"):
+            guard.check(self.documents)
+        log_group["retention_in_days"] = [7]
+        log_group["kms_key_id"] = ["example-key"]
+        with self.assertRaisesRegex(guard.GuardError, "log encryption or lifecycle"):
+            guard.check(self.documents)
+
     def test_stage_cache_enabled_or_missing_fails(self):
         stage = find_resource(self.documents, "aws_api_gateway_stage", "probe")
         stage["cache_cluster_enabled"] = [True]
@@ -120,6 +130,22 @@ class ProbeGuardTests(unittest.TestCase):
                 api.write_text(text.replace(marker, marker + addition, 1), encoding="utf-8")
                 with self.assertRaisesRegex(guard.GuardError, expected):
                     guard.check(guard.load_documents(destination))
+
+    def test_parsed_rest_api_ignore_changes_is_rejected(self):
+        source = ROOT / "terraform" / "operations" / "hcp-task-probe"
+        with tempfile.TemporaryDirectory() as tmp:
+            destination = Path(tmp)
+            for path in source.glob("*.tf"):
+                shutil.copyfile(path, destination / path.name)
+            api = destination / "api.tf"
+            marker = 'resource "aws_api_gateway_rest_api" "probe" {'
+            before, after = api.read_text(encoding="utf-8").split(marker, 1)
+            old = '    create_before_destroy = true'
+            self.assertIn(old, after)
+            changed = after.replace(old, old + '\n    ignore_changes = all', 1)
+            api.write_text(before + marker + changed, encoding="utf-8")
+            with self.assertRaisesRegex(guard.GuardError, "REST API lifecycle"):
+                guard.check(guard.load_documents(destination))
 
     def test_parsed_public_access_default_true_is_rejected(self):
         source = ROOT / "terraform" / "operations" / "hcp-task-probe"

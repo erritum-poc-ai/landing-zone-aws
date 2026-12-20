@@ -86,6 +86,13 @@ def check(documents):
     for (kind, _), attributes in resources.items():
         if kind.startswith("aws_api_gateway_") and any(key in attributes for key in ("count", "for_each", "dynamic")):
             raise GuardError("dynamic API Gateway topology requires review")
+    for name in ("api", "probe"):
+        log_group = resources[("aws_cloudwatch_log_group", name)]
+        retention = log_group.get("retention_in_days")
+        if retention != [7] or type(retention[0]) is not int:
+            raise GuardError("probe log retention requires review")
+        if "kms_key_id" in log_group or "lifecycle" in log_group:
+            raise GuardError("probe log encryption or lifecycle requires review")
 
     api = resources[("aws_api_gateway_rest_api", "probe")]
     stage = resources[("aws_api_gateway_stage", "probe")]
@@ -97,6 +104,12 @@ def check(documents):
     integration = resources[("aws_api_gateway_integration", "webhook")]
     if any("lifecycle" in attributes for attributes in (stage, settings, route, validator, method, integration)):
         raise GuardError("API lifecycle overrides require review")
+    api_lifecycle = api.get("lifecycle")
+    if not isinstance(api_lifecycle, list) or len(api_lifecycle) != 1 or not isinstance(api_lifecycle[0], dict):
+        raise GuardError("REST API lifecycle requires review")
+    create_first = api_lifecycle[0].get("create_before_destroy")
+    if set(api_lifecycle[0]) != {"create_before_destroy"} or create_first != [True] or type(create_first[0]) is not bool:
+        raise GuardError("REST API lifecycle requires review")
     if "body" in api or "clone_from" in api:
         raise GuardError("OpenAPI or cloned API routes require review")
     if "canary_settings" in stage:

@@ -65,6 +65,8 @@ resource "aws_api_gateway_deployment" "probe" {
 }
 
 resource "aws_cloudwatch_log_group" "api" {
+  # checkov:skip=CKV_AWS_158: Proposed reviewed exception: owner selected CloudWatch default at-rest encryption for sanitized temporary probe logs; actual content and access remain unverified.
+  # checkov:skip=CKV_AWS_338: Proposed reviewed exception: owner selected seven-day retention for this disposable probe; not a production retention standard.
   name              = "/aws/apigateway/${local.name}"
   retention_in_days = 7
   depends_on        = [terraform_data.review_only]

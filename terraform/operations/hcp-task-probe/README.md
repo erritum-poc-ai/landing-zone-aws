@@ -20,7 +20,7 @@ The draft currently fails Checkov. An API create-before-destroy lifecycle addres
 
 | Check | Finding / decision still required |
 | --- | --- |
-| `CKV_AWS_158`, `CKV_AWS_338` | Both log groups need a reviewed KMS and retention decision; the seven-day draft is not a production retention standard. |
+| `CKV_AWS_158`, `CKV_AWS_338` | **Owner-selected for review:** CloudWatch default at-rest encryption and seven-day retention for both sanitized, temporary probe log groups. These are not production standards; actual log content, access and final exception review remain unverified. |
 | `CKV_AWS_120`, `CKV_AWS_225` | **Accepted in principle; final review pending:** webhook request bodies may carry temporary credentials, and a cached **response** could bypass per-request validation. Caching is disabled at the stage and wildcard method settings. These exceptions cover the whole stage and all methods; independently reviewed rationale is applicable to the present Lambda-only webhook. Reassess if any routes or method overrides are added, and add a regression test before unblocking. |
 | `CKV_AWS_73`, `CKV_AWS_50` | API and Lambda tracing are disabled pending verification that tokens and request bodies cannot be captured. |
 | `CKV_AWS_192`, `CKV2_AWS_77` | WAF managed-rule coverage requires review and cost assessment. |
