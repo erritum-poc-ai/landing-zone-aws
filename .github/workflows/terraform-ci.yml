@@ -90,6 +90,18 @@ jobs:
           tflint --init --config="${{ github.workspace }}/.tflint.hcl"
           tflint --config="${{ github.workspace }}/.tflint.hcl" --chdir="${{ matrix.dir }}"
 
+  hcp-probe-iac-regression:
+    name: Test HCP probe API topology guard
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: python -m pip install bc-python-hcl2==0.4.5 lark==1.3.1
+      - run: python scripts/hcp_probe_iac_guard.py
+      - run: python -m unittest discover -s tests/hcp_probe_iac -v
+
   hcp-probe-stream-tests:
     name: Test offline HCP probe streaming
     runs-on: ubuntu-latest
