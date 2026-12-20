@@ -38,6 +38,9 @@ class ProbeTests(unittest.TestCase):
         self.env.start()
         self.key = patch.object(probe, "_key", return_value=KEY)
         self.key.start()
+        self.review_guard = patch.object(probe, "REVIEW_ONLY", False)
+        self.review_guard.start()
+        self.addCleanup(self.review_guard.stop)
         self.addCleanup(self.key.stop)
         self.addCleanup(self.env.stop)
 
@@ -138,6 +141,14 @@ class ProbeTests(unittest.TestCase):
         e = event(payload())
         e["body"] = "x" * (probe.MAX_BODY * 2 + 1)
         self.assertEqual(self.run_event(e)[1], [])
+
+
+class ReviewGuardTests(unittest.TestCase):
+    def test_default_handler_never_loads_secret_or_contacts_hcp(self):
+        with patch.object(probe, "_key", side_effect=AssertionError("unexpected secret read")), \
+             patch.object(probe, "_request", side_effect=AssertionError("unexpected network call")):
+            self.assertTrue(probe.REVIEW_ONLY)
+            self.assertEqual(probe.handler(event(payload()), None), {"statusCode": 503, "body": "Unavailable"})
 
 
 class SecretLoaderTests(unittest.TestCase):

@@ -2,9 +2,9 @@
 
 Registration verification handshake behavior is not established. Unsigned requests,
 including any handshake, are rejected; registration interoperability is unverified.
-The handler attempts its callback before returning HTTP 200. HCP documents an
-initial 200 acknowledgement and a callback, but acceptance of this ordering is
-unverified. This blocks live deployment until a safe strategy is reviewed and tested.
+The network code has no guaranteed overall response deadline; its socket timeout
+alone is insufficient. HCP callback ordering and registration are unverified.
+The hardcoded REVIEW_ONLY guard prevents the handler from processing requests.
 This is not a production-readiness claim. No plan or configuration is fetched.
 """
 
@@ -20,6 +20,8 @@ HOST = "app.terraform.io"
 MAX_BODY = 131072
 MAX_RESPONSE = 1048576
 TIMEOUT = 5
+# Separate fail-closed guard: removing it requires a reviewed implementation.
+REVIEW_ONLY = True
 ID = r"[A-Za-z0-9]{16}"
 CALLBACK = re.compile(r"/api/v2/task-results/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/callback\Z")
 ARN = re.compile(r"arn:aws(?:-us-gov|-cn)?:secretsmanager:[a-z0-9-]+:[0-9]{12}:secret:[A-Za-z0-9/_+=.@-]+\Z")
@@ -161,6 +163,9 @@ def _callback(path, token, passed):
 
 
 def handler(event, context):
+    # Even if the Terraform guard is bypassed, this draft must not process requests.
+    if REVIEW_ONLY:
+        return {"statusCode": 503, "body": "Unavailable"}
     # Deliberately return fixed responses and never log untrusted data or exceptions.
     try:
         raw, signature = _body_and_signature(event)
