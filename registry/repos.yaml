@@ -47,7 +47,7 @@ repos:
     primary_region: "ap-southeast-2"
     environments:
       - name: "dev"
-        onboarding_stage: "planned"
+        onboarding_stage: "provisioned"
         account_name: "erritum-stock-compare-dev"
         tenant_id: "REPLACE_ME_ACCOUNT_ID"
         workspace: "stock-compare-dev"

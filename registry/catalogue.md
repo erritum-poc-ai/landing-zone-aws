@@ -18,7 +18,7 @@
 
 | Repo | Env | Onboarding stage | Account / Tenant Name | Account / Tenant ID | HCP Workspace | SSM Prefix |
 | --- | --- | --- | --- | --- | --- | --- |
-| `stock-compare` | `dev` | planned | `erritum-stock-compare-dev` | `REPLACE_ME_ACCOUNT_ID` | `stock-compare-dev` | `/erritum/repos/stock-compare/dev` |
+| `stock-compare` | `dev` | provisioned | `erritum-stock-compare-dev` | `REPLACE_ME_ACCOUNT_ID` | `stock-compare-dev` | `/erritum/repos/stock-compare/dev` |
 | `example-payments-api` | `dev` | — | `erritum-example-payments-api-dev` | `REPLACE_ME_ACCOUNT_ID` | `example-payments-api-dev` | `/erritum/repos/example-payments-api/dev` |
 | `example-payments-api` | `staging` | — | `erritum-example-payments-api-staging` | `REPLACE_ME_ACCOUNT_ID` | `example-payments-api-staging` | `/erritum/repos/example-payments-api/staging` |
 | `example-payments-api` | `prod` | — | `erritum-example-payments-api-prod` | `REPLACE_ME_ACCOUNT_ID` | `example-payments-api-prod` | `/erritum/repos/example-payments-api/prod` |
