@@ -208,7 +208,7 @@ data "aws_iam_policy_document" "identity_apply" {
 data "aws_iam_policy_document" "security_apply" {
   # checkov:skip=CKV_AWS_356:AWS Organizations security delegation, org CloudTrail, and GuardDuty/Security Hub admin APIs require Resource "*" per AWS spec.
   # checkov:skip=CKV_AWS_111:Dedicated security-layer apply role assumed strictly by erritum-lz-security OIDC apply phase; AssumeRole is scoped to named security roles.
-  # checkov:skip=CKV_AWS_109:iam:CreateServiceLinkedRole is constrained by iam:AWSServiceName to the 5 security baseline AWS services only.
+  # iam:CreateServiceLinkedRole is constrained by iam:AWSServiceName to the 5 security baseline AWS services only.
   statement {
     sid    = "ManageOrgSecurityDelegationAndTrail"
     effect = "Allow"

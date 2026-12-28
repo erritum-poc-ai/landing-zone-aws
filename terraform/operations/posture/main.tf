@@ -45,7 +45,7 @@ resource "aws_lambda_function" "checker" {
 
   # checkov:skip=CKV_AWS_117:No private network dependencies; needs outbound HTTPS to HCP and GitHub without a NAT Gateway.
   # checkov:skip=CKV_AWS_272:Package is built from reviewed Terraform and Python sources and pinned to the archive hash. No AWS Signer pipeline in this POC.
-  # checkov:skip=CKV_AWS_115:Reserved concurrency is opt-in; AWS cannot reserve capacity in accounts below its unreserved concurrency minimum. No public trigger.
+  # Reserved concurrency is opt-in; AWS cannot reserve capacity in accounts below its unreserved concurrency minimum. No public trigger.
   function_name                  = local.name
   description                    = "Report daily AWS and HCP Terraform posture without modifying either platform"
   filename                       = archive_file.checker.output_path

@@ -1,5 +1,5 @@
 resource "aws_sqs_queue" "failures" {
-  # checkov:skip=CKV2_AWS_73:SSE-SQS protects a failure queue whose payload contains only Scheduler context, not state or credentials.
+  # SSE-SQS protects a failure queue whose payload contains only Scheduler context, not state or credentials.
   name                      = "${local.name}-failures"
   sqs_managed_sse_enabled   = true
   message_retention_seconds = 1209600
