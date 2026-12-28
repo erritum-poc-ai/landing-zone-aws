@@ -38,7 +38,6 @@ resource "archive_file" "backup" {
 }
 
 resource "aws_s3_bucket" "backup" {
-  # checkov:skip=CKV_AWS_18:S3 access-log destination is a separate follow-up; use targeted CloudTrail data events before production.
   # checkov:skip=CKV_AWS_144:Cross-region replication is unavailable for this single-region project.
   # checkov:skip=CKV2_AWS_62:No event-driven consumer is required for encrypted snapshots.
   bucket = local.bucket_name
@@ -126,9 +125,12 @@ resource "aws_cloudwatch_log_group" "backup" {
 }
 
 resource "aws_lambda_function" "backup" {
+  tracing_config {
+    mode = "Active"
+  }
+
   # checkov:skip=CKV_AWS_117:Outbound HTTPS to HCP requires internet access; no private-network dependency or NAT gateway is used.
   # checkov:skip=CKV_AWS_272:The reviewed repository source is packaged by Terraform; a signing pipeline is not available in this POC.
-  # checkov:skip=CKV_AWS_50:Execution errors and scheduled completion have explicit CloudWatch alarms.
   # checkov:skip=CKV_AWS_115:Unreserved concurrency is required by the existing low-quota environment.
   function_name    = local.name
   description      = "Read HCP state and write encrypted snapshots; never modify HCP state"
@@ -170,4 +172,17 @@ resource "aws_lambda_function_event_invoke_config" "backup" {
   function_name                = aws_lambda_function.backup.function_name
   maximum_retry_attempts       = 0
   maximum_event_age_in_seconds = 900
+}
+
+resource "aws_iam_role_policy" "trace_delivery" {
+  name = "WriteFunctionTraces"
+  role = aws_iam_role.backup.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = ["xray:PutTraceSegments", "xray:PutTelemetryRecords"]
+      Resource = "*"
+    }]
+  })
 }

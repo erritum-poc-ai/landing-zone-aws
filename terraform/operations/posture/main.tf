@@ -39,9 +39,12 @@ resource "aws_cloudwatch_log_group" "checker" {
 }
 
 resource "aws_lambda_function" "checker" {
+  tracing_config {
+    mode = "Active"
+  }
+
   # checkov:skip=CKV_AWS_117:No private network dependencies; needs outbound HTTPS to HCP and GitHub without a NAT Gateway.
   # checkov:skip=CKV_AWS_272:Package is built from reviewed Terraform and Python sources and pinned to the archive hash. No AWS Signer pipeline in this POC.
-  # checkov:skip=CKV_AWS_50:Low-volume batch reporter uses CloudWatch completion metrics, error alarms, and logs instead of X-Ray.
   # checkov:skip=CKV_AWS_115:Reserved concurrency is opt-in; AWS cannot reserve capacity in accounts below its unreserved concurrency minimum. No public trigger.
   function_name                  = local.name
   description                    = "Report daily AWS and HCP Terraform posture without modifying either platform"
@@ -147,4 +150,17 @@ resource "aws_scheduler_schedule" "daily" {
   }
 
   depends_on = [aws_iam_role_policy.scheduler, aws_lambda_function_event_invoke_config.checker]
+}
+
+resource "aws_iam_role_policy" "trace_delivery" {
+  name = "WriteFunctionTraces"
+  role = aws_iam_role.checker.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = ["xray:PutTraceSegments", "xray:PutTelemetryRecords"]
+      Resource = "*"
+    }]
+  })
 }

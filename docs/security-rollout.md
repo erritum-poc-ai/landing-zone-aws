@@ -1,0 +1,8 @@
+# Audit delivery and monitoring rollout
+
+Keep the schedules unchanged. Review the cost of two customer-managed keys, X-Ray traces, CloudWatch ingestion and storage before approving any apply. The organization trail continues writing to its immutable archive.
+
+1. In each of the audit and log archive accounts verify ownership of a dedicated, private S3 server-access log destination named `lz-access-<account-id>-<region>` in the source Region. These are external prerequisites. Use SSE-S3, block public access, enforce TLS and configure retention. Do not enable Requester Pays, Object Lock or recursive delivery. Grant logging.s3.amazonaws.com only s3:PutObject under each matching prefix with aws:SourceAccount and aws:SourceArn restricted to the source. Use `audit_config/` in audit and `log_archive/` and `backup/` in log archive. Stop if any destination or permission is missing.
+2. Review the security and operations plans against existing state. Confirm the execution roles can use the new keys, pass the scoped trail role and configure logging. Reject any replacement of a bucket, trail or recorder. Approve changes through the existing workspace process.
+3. Verify a fresh Config snapshot uses the audit key and authorized readers can decrypt it. Existing objects retain their original encryption. Verify both trail destinations, including organization member streams, and check access logs after the delivery delay. Check both Lambda traces and existing alarms on their next scheduled runs.
+4. For delivery failures preserve the keys, data and reader permissions. Restore the prior routing in a reviewed plan before changing retention. Never delete a key needed by retained data.

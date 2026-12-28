@@ -77,7 +77,6 @@ resource "aws_kms_alias" "cloudtrail" {
 }
 
 resource "aws_s3_bucket" "log_archive" {
-  # checkov:skip=CKV_AWS_18:Server access logging on the dedicated log-archive bucket is deferred to Phase 2 for POC frugality (management events captured by CloudTrail).
   # checkov:skip=CKV_AWS_144:Cross-region replication is intentionally disabled for POC frugality and single-region Australia residency baseline.
   # checkov:skip=CKV2_AWS_62:S3 event notifications are deferred to Phase 2 alerting; tamper resistance is enforced by 365-day S3 Object Lock.
   provider = aws.log_archive
@@ -249,7 +248,6 @@ resource "aws_s3_bucket_policy" "log_archive" {
 
 resource "aws_cloudtrail" "org" {
   # checkov:skip=CKV_AWS_252:CloudTrail SNS delivery notifications are deferred to Phase 2 for POC frugality.
-  # checkov:skip=CKV2_AWS_10:CloudTrail-to-CloudWatch Logs delivery incurs metered ingestion charges and is deferred to Phase 2; logs are archived immutably in S3 with Object Lock.
   name                          = local.org_trail_name
   s3_bucket_name                = aws_s3_bucket.log_archive.id
   is_organization_trail         = true
@@ -258,5 +256,7 @@ resource "aws_cloudtrail" "org" {
   enable_log_file_validation    = true
   kms_key_id                    = aws_kms_key.cloudtrail.arn
 
-  depends_on = [aws_s3_bucket_policy.log_archive]
+  cloud_watch_logs_group_arn = "${aws_cloudwatch_log_group.trail.arn}:*"
+  cloud_watch_logs_role_arn  = aws_iam_role.trail_logs.arn
+  depends_on                 = [aws_s3_bucket_policy.log_archive, aws_iam_role_policy.trail_logs]
 }

@@ -59,7 +59,8 @@ run "audit_config_recorder" {
       aws_s3_bucket_public_access_block.audit_config.ignore_public_acls &&
       aws_s3_bucket_public_access_block.audit_config.restrict_public_buckets &&
       aws_s3_bucket_versioning.audit_config.versioning_configuration[0].status == "Enabled" &&
-      one(one(aws_s3_bucket_server_side_encryption_configuration.audit_config.rule).apply_server_side_encryption_by_default).sse_algorithm == "AES256"
+      one(one(aws_s3_bucket_server_side_encryption_configuration.audit_config.rule).apply_server_side_encryption_by_default).sse_algorithm == "aws:kms" &&
+      aws_kms_key.audit_config.enable_key_rotation
     )
     error_message = "Config delivery must use a private, versioned and encrypted bucket."
   }

@@ -51,6 +51,11 @@ run "safe_initial_configuration" {
   command = plan
 
   assert {
+    condition     = one(aws_lambda_function.backup.tracing_config).mode == "Active"
+    error_message = "The scheduled function must publish active traces."
+  }
+
+  assert {
     condition     = aws_scheduler_schedule.backup.state == "DISABLED" && !aws_cloudwatch_metric_alarm.missing.actions_enabled
     error_message = "A new deployment must not schedule backup or send missing-run alerts."
   }

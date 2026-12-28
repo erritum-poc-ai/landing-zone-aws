@@ -29,6 +29,11 @@ run "safe_initial_deployment" {
   command = plan
 
   assert {
+    condition     = one(aws_lambda_function.checker.tracing_config).mode == "Active"
+    error_message = "The scheduled function must publish active traces."
+  }
+
+  assert {
     condition     = aws_scheduler_schedule.daily.state == "DISABLED" && !aws_cloudwatch_metric_alarm.missing_report.actions_enabled
     error_message = "Initial deployment must not run the schedule or send missing-run alerts."
   }

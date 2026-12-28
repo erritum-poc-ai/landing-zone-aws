@@ -3,14 +3,22 @@
 
 import json
 from pathlib import Path
-import subprocess
+import shutil
+# Terraform test runner
+import subprocess  # nosec B404
 
 
 def main():
-    result = subprocess.run(
-        ["terraform", "test", "-json", "-verbose"],
+    executable = shutil.which("terraform")
+    if not executable:
+        raise SystemExit("Terraform CLI not found")
+    terraform = Path(executable).resolve(strict=True)
+    # fixed test arguments, no shell
+    result = subprocess.run(  # nosec B603
+        [str(terraform), "test", "-json", "-verbose"],
         cwd=Path(__file__).resolve().parents[1],
         check=False,
+        timeout=300,
         capture_output=True,
         text=True,
         encoding="utf-8",

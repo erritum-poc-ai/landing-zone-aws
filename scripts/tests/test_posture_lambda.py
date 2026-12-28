@@ -28,7 +28,7 @@ class HostedPostureTests(unittest.TestCase):
                "POSTURE_SCHEDULE_ARN": SCHEDULE_ARN,
                "POSTURE_TOPIC_ARN": "test-topic-arn", "AWS_LAMBDA_FUNCTION_NAME": "test-posture"}
         if use_hcp_token:
-            env["HCP_TOKEN_SECRET_ARN"] = "test-secret-arn"
+            env["HCP_TOKEN_SECRET_ARN"] = f"arn:aws:secretsmanager:{env['AWS_REGION']}:111111111111:secret:posture-test"
         with patch.dict(hosted.os.environ, env, clear=True), patch.object(hosted.boto3, "Session") as session, \
                 patch.object(hosted, "run_checks", return_value=rows) as checks, contextlib.redirect_stdout(io.StringIO()) as stdout:
             session.return_value.client.side_effect = lambda name, **_: clients[name]
