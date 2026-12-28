@@ -72,64 +72,92 @@ data "aws_iam_policy_document" "bootstrap_apply" {
 }
 
 data "aws_iam_policy_document" "org_apply" {
-  # checkov:skip=CKV_AWS_356:AWS Organizations and Account Management APIs operate at org scope and require Resource "*" per AWS IAM service authorization spec.
-  # checkov:skip=CKV_AWS_111:Dedicated org-layer apply role assumed strictly by erritum-lz-org OIDC apply phase; SSM writes remain scoped to /erritum/repos/*.
+  # Only actions without resource-level authorization remain on "*".
   statement {
-    sid    = "ManageAWSOrganizations"
+    sid    = "ManageGlobalOrganizationSettings"
     effect = "Allow"
     actions = [
       "organizations:CreateOrganization",
       "organizations:DescribeOrganization",
       "organizations:EnableAllFeatures",
+      "organizations:ListRoots",
+      "organizations:CreateAccount",
+      "organizations:DescribeCreateAccountStatus",
+      "organizations:ListAccounts",
+      "organizations:ListPolicies",
+      "organizations:EnableAWSServiceAccess",
+      "organizations:DisableAWSServiceAccess",
+      "organizations:ListAWSServiceAccessForOrganization",
+      "ce:ListCostAllocationTags",
+      "ce:UpdateCostAllocationTagsStatus"
+    ]
+    resources = ["*"]
+  }
+
+  statement {
+    sid    = "ManageOrganizationResources"
+    effect = "Allow"
+    actions = [
       "organizations:EnablePolicyType",
       "organizations:DisablePolicyType",
-      "organizations:ListRoots",
       "organizations:CreateOrganizationalUnit",
+      "organizations:ListOrganizationalUnitsForParent",
+      "organizations:ListAccountsForParent",
+      "organizations:ListChildren",
       "organizations:UpdateOrganizationalUnit",
       "organizations:DeleteOrganizationalUnit",
       "organizations:DescribeOrganizationalUnit",
-      "organizations:ListOrganizationalUnitsForParent",
-      "organizations:CreateAccount",
-      "organizations:DescribeCreateAccountStatus",
       "organizations:DescribeAccount",
-      "organizations:ListAccounts",
-      "organizations:ListAccountsForParent",
-      "organizations:ListChildren",
       "organizations:ListParents",
       "organizations:MoveAccount",
+      "organizations:ListPoliciesForTarget",
       "organizations:CreatePolicy",
       "organizations:UpdatePolicy",
       "organizations:DeletePolicy",
       "organizations:DescribePolicy",
-      "organizations:ListPolicies",
+      "organizations:ListTargetsForPolicy",
       "organizations:AttachPolicy",
       "organizations:DetachPolicy",
-      "organizations:ListPoliciesForTarget",
-      "organizations:ListTargetsForPolicy",
       "organizations:TagResource",
       "organizations:UntagResource",
-      "organizations:ListTagsForResource",
-      "organizations:EnableAWSServiceAccess",
-      "organizations:DisableAWSServiceAccess",
-      "organizations:ListAWSServiceAccessForOrganization",
+      "organizations:ListTagsForResource"
+    ]
+    resources = [
+      "arn:aws:organizations::${var.aws_management_account_id}:account/o-*/*",
+      "arn:aws:organizations::${var.aws_management_account_id}:ou/o-*/ou-*",
+      "arn:aws:organizations::${var.aws_management_account_id}:root/o-*/r-*",
+      "arn:aws:organizations::${var.aws_management_account_id}:policy/o-*/*/p-*"
+    ]
+  }
+
+  statement {
+    sid    = "ManageAccountRegions"
+    effect = "Allow"
+    actions = [
       "account:EnableRegion",
       "account:DisableRegion",
-      "account:GetRegionOptStatus",
-      "ce:ListCostAllocationTags",
-      "ce:UpdateCostAllocationTagsStatus",
-      "budgets:CreateBudget",
-      "budgets:DeleteBudget",
-      "budgets:DescribeBudget",
-      "budgets:DescribeBudgets",
-      "budgets:DescribeNotificationsForBudget",
-      "budgets:DescribeSubscribersForNotification",
+      "account:GetRegionOptStatus"
+    ]
+    resources = [
+      "arn:aws:account::${var.aws_management_account_id}:account",
+      "arn:aws:account::${var.aws_management_account_id}:account/o-*/*"
+    ]
+  }
+
+  # Budgets authorizes create, delete and describe APIs through ModifyBudget and ViewBudget.
+  statement {
+    sid    = "ManageBudgets"
+    effect = "Allow"
+    actions = [
       "budgets:ModifyBudget",
       "budgets:ViewBudget",
       "budgets:TagResource",
       "budgets:UntagResource",
       "budgets:ListTagsForResource"
     ]
-    resources = ["*"]
+    resources = [
+      "arn:aws:budgets::${var.aws_management_account_id}:budget/*"
+    ]
   }
 
   statement {
@@ -166,66 +194,115 @@ data "aws_iam_policy_document" "org_apply" {
 }
 
 data "aws_iam_policy_document" "identity_apply" {
-  # checkov:skip=CKV_AWS_356:IAM Identity Center and Identity Store org-wide APIs require Resource "*" per AWS service authorization spec.
-  # checkov:skip=CKV_AWS_111:Dedicated identity-layer apply role assumed strictly by erritum-lz-identity OIDC apply phase.
-  # checkov:skip=CKV_AWS_109:Identity layer intentionally manages IAM Identity Center permission sets and account assignments (zero IAM users).
+  # Only actions without resource-level authorization remain on "*".
   statement {
-    sid    = "ManageIAMIdentityCenter"
+    sid    = "DiscoverIdentityCenter"
     effect = "Allow"
     actions = [
       "sso:ListInstances",
+      "organizations:ListAccounts",
+      "organizations:DescribeOrganization"
+    ]
+    resources = ["*"]
+  }
+
+  statement {
+    sid    = "ManagePermissionSetsAndAssignments"
+    effect = "Allow"
+    actions = [
       "sso:CreatePermissionSet",
       "sso:UpdatePermissionSet",
       "sso:DeletePermissionSet",
       "sso:DescribePermissionSet",
-      "sso:ListPermissionSets",
       "sso:AttachManagedPolicyToPermissionSet",
       "sso:DetachManagedPolicyFromPermissionSet",
       "sso:ListManagedPoliciesInPermissionSet",
       "sso:PutInlinePolicyToPermissionSet",
       "sso:GetInlinePolicyForPermissionSet",
       "sso:DeleteInlinePolicyFromPermissionSet",
-      "sso:CreateAccountAssignment",
-      "sso:DeleteAccountAssignment",
+      "sso:ListPermissionSets",
       "sso:DescribeAccountAssignmentCreationStatus",
       "sso:DescribeAccountAssignmentDeletionStatus",
+      "sso:CreateAccountAssignment",
+      "sso:DeleteAccountAssignment",
       "sso:ListAccountAssignments",
       "sso:TagResource",
       "sso:UntagResource",
-      "sso:ListTagsForResource",
+      "sso:ListTagsForResource"
+    ]
+    resources = [
+      "arn:aws:sso:::instance/ssoins-*",
+      "arn:aws:sso:::instance/ins-*",
+      "arn:aws:sso:::permissionSet/ins-*/ps-*",
+      "arn:aws:sso:::permissionSet/ssoins-*/ps-*",
+      "arn:aws:sso:::account/*"
+    ]
+  }
+
+  statement {
+    sid    = "ManageIdentityStoreGroups"
+    effect = "Allow"
+    actions = [
       "identitystore:CreateGroup",
       "identitystore:DeleteGroup",
       "identitystore:DescribeGroup",
-      "identitystore:ListGroups",
       "identitystore:UpdateGroup",
-      "organizations:ListAccounts",
-      "organizations:DescribeOrganization"
+      "identitystore:ListGroups"
     ]
-    resources = ["*"]
+    resources = [
+      "arn:aws:identitystore::${var.aws_management_account_id}:identitystore/*",
+      "arn:aws:identitystore:::group/*"
+    ]
   }
 }
 
 data "aws_iam_policy_document" "security_apply" {
-  # checkov:skip=CKV_AWS_356:AWS Organizations security delegation, org CloudTrail, and GuardDuty/Security Hub admin APIs require Resource "*" per AWS spec.
-  # checkov:skip=CKV_AWS_111:Dedicated security-layer apply role assumed strictly by erritum-lz-security OIDC apply phase; AssumeRole is scoped to named security roles.
-  # iam:CreateServiceLinkedRole is constrained by iam:AWSServiceName to the 5 security baseline AWS services only.
+  # Only actions without resource-level authorization remain on "*".
   statement {
-    sid    = "ManageOrgSecurityDelegationAndTrail"
+    sid    = "DelegateOrganizationAccounts"
     effect = "Allow"
     actions = [
       "organizations:RegisterDelegatedAdministrator",
       "organizations:DeregisterDelegatedAdministrator",
+      "organizations:DescribeAccount"
+    ]
+    resources = [
+      "arn:aws:organizations::${var.aws_management_account_id}:account/o-*/*"
+    ]
+  }
+
+  statement {
+    sid    = "ManageGlobalSecuritySettings"
+    effect = "Allow"
+    actions = [
       "organizations:ListDelegatedAdministrators",
       "organizations:EnableAWSServiceAccess",
       "organizations:ListAWSServiceAccessForOrganization",
       "organizations:DescribeOrganization",
-      "organizations:DescribeAccount",
       "organizations:ListAccounts",
       "organizations:ListRoots",
+      "cloudtrail:DescribeTrails",
+      "guardduty:CreateDetector",
+      "guardduty:ListDetectors",
+      "guardduty:EnableOrganizationAdminAccount",
+      "guardduty:DisableOrganizationAdminAccount",
+      "guardduty:ListOrganizationAdminAccounts",
+      "inspector2:EnableDelegatedAdminAccount",
+      "inspector2:DisableDelegatedAdminAccount",
+      "inspector2:ListDelegatedAdminAccounts",
+      "s3:GetAccountPublicAccessBlock",
+      "s3:PutAccountPublicAccessBlock"
+    ]
+    resources = ["*"]
+  }
+
+  statement {
+    sid    = "ManageOrganizationTrail"
+    effect = "Allow"
+    actions = [
       "cloudtrail:CreateTrail",
       "cloudtrail:UpdateTrail",
       "cloudtrail:DeleteTrail",
-      "cloudtrail:DescribeTrails",
       "cloudtrail:GetTrail",
       "cloudtrail:GetTrailStatus",
       "cloudtrail:StartLogging",
@@ -234,31 +311,53 @@ data "aws_iam_policy_document" "security_apply" {
       "cloudtrail:GetEventSelectors",
       "cloudtrail:AddTags",
       "cloudtrail:RemoveTags",
-      "cloudtrail:ListTags",
-      "guardduty:CreateDetector",
-      "guardduty:ListDetectors",
-      "guardduty:GetDetector",
-      "guardduty:EnableOrganizationAdminAccount",
-      "guardduty:DisableOrganizationAdminAccount",
-      "guardduty:ListOrganizationAdminAccounts",
+      "cloudtrail:ListTags"
+    ]
+    resources = [
+      "arn:aws:cloudtrail:${local.selected_region}:${var.aws_management_account_id}:trail/${var.naming_prefix}-org-trail"
+    ]
+  }
+
+  statement {
+    sid    = "ReadGuardDutyDetectors"
+    effect = "Allow"
+    actions = [
+      "guardduty:GetDetector"
+    ]
+    resources = [
+      "arn:aws:guardduty:${local.selected_region}:${var.aws_management_account_id}:detector/*"
+    ]
+  }
+
+  statement {
+    sid    = "ManageSecurityHubDelegation"
+    effect = "Allow"
+    actions = [
       "securityhub:EnableOrganizationAdminAccount",
       "securityhub:DisableOrganizationAdminAccount",
-      "securityhub:ListOrganizationAdminAccounts",
-      "inspector2:EnableDelegatedAdminAccount",
-      "inspector2:DisableDelegatedAdminAccount",
-      "inspector2:ListDelegatedAdminAccounts",
-      "s3:GetAccountPublicAccessBlock",
-      "s3:PutAccountPublicAccessBlock",
+      "securityhub:ListOrganizationAdminAccounts"
+    ]
+    resources = [
+      "arn:aws:securityhub:${local.selected_region}:${var.aws_management_account_id}:hub/default"
+    ]
+  }
+
+  statement {
+    sid    = "ReadManagementRoles"
+    effect = "Allow"
+    actions = [
       "iam:GetRole"
     ]
-    resources = ["*"]
+    resources = [
+      "arn:aws:iam::${var.aws_management_account_id}:role/*"
+    ]
   }
 
   statement {
     sid       = "CreateSecurityServiceLinkedRolesOnly"
     effect    = "Allow"
     actions   = ["iam:CreateServiceLinkedRole"]
-    resources = ["*"]
+    resources = ["arn:aws:iam::${var.aws_management_account_id}:role/aws-service-role/*/AWSServiceRoleFor*"]
 
     condition {
       test     = "StringEquals"
