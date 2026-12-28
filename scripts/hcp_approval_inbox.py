@@ -86,7 +86,7 @@ def main():
         if not token and os.environ.get("HCP_APPROVAL_TOKEN_FILE"):
             token = Path(os.environ["HCP_APPROVAL_TOKEN_FILE"]).read_text(encoding="utf-8").strip()
     except (OSError, UnicodeError):
-        token = ""
+        token = None
     if not token:
         print("Approval inbox unavailable: configure the dedicated run-read credential.")
         return 2

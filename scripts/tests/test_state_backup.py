@@ -5,7 +5,9 @@ import json
 import os
 from pathlib import Path
 import shutil
-import subprocess
+# local Terraform recovery test only
+import subprocess  # nosec B404
+import secrets
 import tempfile
 import unittest
 from unittest.mock import MagicMock, patch
@@ -18,7 +20,9 @@ NOW = datetime(2026, 12, 19, 0, 0, tzinfo=timezone.utc)
 WORKSPACE = {"data": {"id": "ws-Example", "attributes": {"name": "core", "locked": False}}}
 STATE = {"data": {"id": "sv-Example", "attributes": {"status": "finalized", "intermediate": False,
          "serial": 7, "hosted-state-download-url": "https://app.terraform.io/api/state-versions/sv-Example/hosted_state"}}}
-RAW = json.dumps({"version": 4, "serial": 7, "lineage": "synthetic", "secret": "test-only"}).encode()
+CANARY = secrets.token_hex(16)
+FAKE_ARN = "arn:aws:secretsmanager:ap-southeast-2:111111111111:secret:backup-test"
+RAW = json.dumps({"version": 4, "serial": 7, "lineage": "synthetic", "secret": CANARY}).encode()
 DIGEST = base64.b64encode(hashlib.sha256(RAW).digest()).decode()
 
 
@@ -42,7 +46,7 @@ class BackupTests(unittest.TestCase):
         data = json.loads(marker["Body"])
         self.assertEqual(data["state_version_id"], "sv-Example")
         self.assertEqual(data["sha256_base64"], DIGEST)
-        self.assertNotIn(b"test-only", marker["Body"])
+        self.assertNotIn(CANARY.encode(), marker["Body"])
         self.assertNotIn(b"fake-token", marker["Body"])
         self.assertTrue(marker["Key"].startswith("markers/"))
 
@@ -108,7 +112,7 @@ class BackupTests(unittest.TestCase):
     def test_partial_run_reports_counts_without_secret_exception(self):
         inventory = {f"workspace{i}": f"ws-Example{i}" for i in range(8)}
         env = {"HCP_WORKSPACES": json.dumps(inventory), "AWS_REGION": "ap-southeast-2",
-               "HCP_SECRET_ARN": "secret-arn", "BACKUP_BUCKET": "bucket", "BACKUP_KMS_KEY_ARN": "key",
+               "HCP_SECRET_ARN": FAKE_ARN, "BACKUP_BUCKET": "bucket", "BACKUP_KMS_KEY_ARN": "key",
                "SCHEDULE_ARN": "arn:example"}
         def one_failure(name, *_args):
             if name == "workspace0":
@@ -130,7 +134,7 @@ class BackupTests(unittest.TestCase):
 
     def test_handler_publishes_only_for_genuine_complete_scheduled_run(self):
         env = {"HCP_WORKSPACES": json.dumps({"core": "ws-Example"}), "AWS_REGION": "ap-southeast-2",
-               "HCP_SECRET_ARN": "secret-arn", "BACKUP_BUCKET": "bucket", "BACKUP_KMS_KEY_ARN": "key",
+               "HCP_SECRET_ARN": FAKE_ARN, "BACKUP_BUCKET": "bucket", "BACKUP_KMS_KEY_ARN": "key",
                "SCHEDULE_ARN": "arn:example", "AWS_LAMBDA_FUNCTION_NAME": "backup-test"}
         clients = {name: MagicMock() for name in ("secretsmanager", "s3", "cloudwatch")}
         clients["secretsmanager"].get_secret_value.return_value = {"SecretString": "fake-token"}
@@ -147,6 +151,7 @@ class BackupTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which("terraform"), "Terraform CLI is unavailable")
     def test_synthetic_state_can_be_restored_to_an_isolated_local_backend(self):
         # No HCP workspace, AWS provider, or real state is used in this recovery test.
+        terraform = str(Path(shutil.which("terraform")).resolve(strict=True))
         approved_temp = Path(os.environ.get("LOCALAPPDATA", "")) / "Temp" / "opencode"
         directory = str(approved_temp) if approved_temp.is_dir() else None
         with tempfile.TemporaryDirectory(prefix="state-backup-recovery-", dir=directory) as temp:
@@ -156,12 +161,17 @@ class BackupTests(unittest.TestCase):
                           "lineage": "synthetic-lineage", "outputs": {}, "resources": []}
             source = root / "synthetic.tfstate"
             source.write_text(json.dumps(fake_state), encoding="utf-8")
-            subprocess.run(["terraform", "init", "-backend=false", "-input=false", "-no-color"], cwd=root,
-                           check=True, capture_output=True, timeout=60)
-            subprocess.run(["terraform", "state", "push", str(source)], cwd=root,
-                           check=True, capture_output=True, timeout=60)
-            result = subprocess.run(["terraform", "state", "pull"], cwd=root,
-                                    check=True, capture_output=True, text=True, timeout=60)
+
+            def local_state(*args):
+                # Only fixed Terraform arguments and files from this temporary directory.
+                return subprocess.run(  # nosec B603
+                    [terraform, *args], cwd=root, check=True, capture_output=True, text=True, timeout=60,
+                    env={k: v for k, v in os.environ.items() if not k.startswith("TF_")},
+                )
+
+            local_state("init", "-backend=false", "-input=false", "-no-color")
+            local_state("state", "push", str(source))
+            result = local_state("state", "pull")
             recovered = json.loads(result.stdout)
             self.assertEqual(recovered["lineage"], "synthetic-lineage")
             self.assertEqual(recovered["serial"], 1)
@@ -169,7 +179,7 @@ class BackupTests(unittest.TestCase):
 
     def test_handler_sanitizes_exceptions_and_reports_failure(self):
         env = {"HCP_WORKSPACES": json.dumps({"core": "ws-Example"}), "AWS_REGION": "ap-southeast-2",
-               "HCP_SECRET_ARN": "secret-arn", "BACKUP_BUCKET": "bucket", "BACKUP_KMS_KEY_ARN": "key",
+               "HCP_SECRET_ARN": FAKE_ARN, "BACKUP_BUCKET": "bucket", "BACKUP_KMS_KEY_ARN": "key",
                "SCHEDULE_ARN": "arn:example"}
         with patch.dict(os.environ, env, clear=True), patch.object(backup.boto3, "Session") as session, \
              patch.object(backup, "backup_workspace", side_effect=URLError("https://secret-url")), \

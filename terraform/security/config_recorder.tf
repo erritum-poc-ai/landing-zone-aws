@@ -122,8 +122,6 @@ resource "aws_iam_service_linked_role" "audit_config" {
 }
 
 resource "aws_s3_bucket" "audit_config" {
-  # checkov:skip=CKV_AWS_145:SSE-S3 encrypts the audit-only delivery bucket without a separate customer-managed KMS key charge.
-  # checkov:skip=CKV_AWS_18:Dedicated access-log destination deferred for this POC; CloudTrail management events are already recorded.
   # checkov:skip=CKV_AWS_144:Single-region audit scope; cross-region replication is not permitted.
   # checkov:skip=CKV2_AWS_62:No event-driven consumer is required for Config delivery history.
   provider = aws.audit
@@ -149,13 +147,45 @@ resource "aws_s3_bucket_versioning" "audit_config" {
   }
 }
 
+resource "aws_kms_key" "audit_config" {
+  provider                = aws.audit
+  description             = "Audit account AWS Config delivery"
+  enable_key_rotation     = true
+  deletion_window_in_days = 30
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect    = "Allow"
+        Principal = { AWS = "arn:aws:iam::${local.audit_account}:root" }
+        Action    = "kms:*"
+        Resource  = "*"
+      },
+      {
+        Effect    = "Allow"
+        Principal = { Service = "config.amazonaws.com" }
+        Action    = ["kms:GenerateDataKey", "kms:Decrypt"]
+        Resource  = "*"
+        Condition = {
+          StringEquals = { "aws:SourceAccount" = local.audit_account }
+          ArnLike      = { "aws:SourceArn" = "arn:aws:config:${var.primary_region}:${local.audit_account}:*" }
+        }
+      }
+    ]
+  })
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
 resource "aws_s3_bucket_server_side_encryption_configuration" "audit_config" {
   provider = aws.audit
   bucket   = aws_s3_bucket.audit_config.id
 
   rule {
     apply_server_side_encryption_by_default {
-      sse_algorithm = "AES256"
+      sse_algorithm     = "aws:kms"
+      kms_master_key_id = aws_kms_key.audit_config.arn
     }
   }
 }
@@ -280,6 +310,7 @@ resource "aws_config_delivery_channel" "audit" {
   provider       = aws.audit
   name           = "${var.naming_prefix}-audit-cspm"
   s3_bucket_name = aws_s3_bucket.audit_config.bucket
+  s3_kms_key_arn = aws_kms_key.audit_config.arn
 
   depends_on = [aws_config_configuration_recorder.audit, aws_s3_bucket_policy.audit_config,
   aws_s3_bucket_server_side_encryption_configuration.audit_config]

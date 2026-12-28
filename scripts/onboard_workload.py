@@ -14,7 +14,8 @@ from __future__ import annotations
 import argparse
 import json
 import re
-import subprocess
+# isolated catalogue generation
+import subprocess  # nosec B404
 import sys
 from pathlib import Path
 
@@ -230,7 +231,13 @@ def update_registry(
     naming_prefix: str = "erritum",
     shared_dev_account: bool = False,
 ) -> Path:
+    if repo_root.resolve() != Path(__file__).resolve().parents[1]:
+        raise ValueError("Only the local repository catalogue can be regenerated")
     registry_path = repo_root / "registry" / "repos.yaml"
+    renderer = repo_root / "registry" / "scripts" / "render_catalogue.py"
+    for path in (registry_path, renderer):
+        if path.resolve(strict=True) != path.absolute() or not path.is_file():
+            raise ValueError("Registry and renderer must be regular repository files")
     content = registry_path.read_text(encoding="utf-8")
     if f'repo: "{repo}"' in content:
         raise ValueError(
@@ -248,8 +255,10 @@ def update_registry(
     )
     updated = content.rstrip("\n") + "\n\n" + snippet
     registry_path.write_text(updated, encoding="utf-8")
-    subprocess.run(
-        [sys.executable, str(repo_root / "registry" / "scripts" / "render_catalogue.py")],
+    # isolated interpreter, fixed repository script, no shell
+    subprocess.run(  # nosec B603
+        [sys.executable, "-I", str(renderer)],
+        timeout=60,
         check=True,
     )
     return registry_path
