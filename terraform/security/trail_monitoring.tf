@@ -1,6 +1,6 @@
 resource "aws_cloudwatch_log_group" "trail" {
   name              = "/aws/cloudtrail/${local.org_trail_name}"
-  retention_in_days = 90
+  retention_in_days = 365
   kms_key_id        = aws_kms_key.trail_logs.arn
 }
 

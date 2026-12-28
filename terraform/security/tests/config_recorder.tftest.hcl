@@ -30,6 +30,10 @@ override_data {
 }
 
 run "audit_config_recorder" {
+  assert {
+    condition     = aws_cloudwatch_log_group.trail.retention_in_days >= 365
+    error_message = "Retain the CloudWatch trail copy for at least one year."
+  }
   command = plan
 
   assert {
