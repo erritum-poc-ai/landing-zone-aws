@@ -10,7 +10,7 @@ resource "aws_scheduler_schedule_group" "backup" {
 }
 
 resource "aws_scheduler_schedule" "backup" {
-  # checkov:skip=CKV_AWS_297:Scheduler payload contains only the invocation context, never the token or state.
+  kms_key_arn                  = aws_kms_key.backup.arn
   name                         = "daily"
   group_name                   = aws_scheduler_schedule_group.backup.name
   schedule_expression          = "cron(45 2 * * ? *)"

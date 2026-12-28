@@ -78,7 +78,6 @@ resource "aws_kms_alias" "cloudtrail" {
 
 resource "aws_s3_bucket" "log_archive" {
   # checkov:skip=CKV_AWS_144:Cross-region replication is intentionally disabled for POC frugality and single-region Australia residency baseline.
-  # checkov:skip=CKV2_AWS_62:S3 event notifications are deferred to Phase 2 alerting; tamper resistance is enforced by 365-day S3 Object Lock.
   provider = aws.log_archive
 
   bucket              = var.log_archive_bucket_name
@@ -259,4 +258,9 @@ resource "aws_cloudtrail" "org" {
   cloud_watch_logs_group_arn = "${aws_cloudwatch_log_group.trail.arn}:*"
   cloud_watch_logs_role_arn  = aws_iam_role.trail_logs.arn
   depends_on                 = [aws_s3_bucket_policy.log_archive, aws_iam_role_policy.trail_logs]
+}
+
+resource "aws_s3_bucket_notification" "log_archive" {
+  bucket      = aws_s3_bucket.log_archive.id
+  eventbridge = true
 }

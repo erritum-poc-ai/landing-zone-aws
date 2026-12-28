@@ -121,7 +121,7 @@ resource "aws_scheduler_schedule_group" "checker" {
 }
 
 resource "aws_scheduler_schedule" "daily" {
-  # checkov:skip=CKV_AWS_297:Scheduler payload is only the schedule ARN, timestamp and execution ID; default service encryption suffices. No secrets in payload.
+  kms_key_arn                  = aws_kms_key.alerts.arn
   name                         = "daily"
   group_name                   = aws_scheduler_schedule_group.checker.name
   schedule_expression          = "cron(17 3 * * ? *)"

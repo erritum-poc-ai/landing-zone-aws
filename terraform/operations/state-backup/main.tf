@@ -39,7 +39,6 @@ resource "archive_file" "backup" {
 
 resource "aws_s3_bucket" "backup" {
   # checkov:skip=CKV_AWS_144:Cross-region replication is unavailable for this single-region project.
-  # checkov:skip=CKV2_AWS_62:No event-driven consumer is required for encrypted snapshots.
   bucket = local.bucket_name
   lifecycle {
     prevent_destroy = true
@@ -185,4 +184,9 @@ resource "aws_iam_role_policy" "trace_delivery" {
       Resource = "*"
     }]
   })
+}
+
+resource "aws_s3_bucket_notification" "backup" {
+  bucket      = aws_s3_bucket.backup.id
+  eventbridge = true
 }
