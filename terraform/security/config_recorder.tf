@@ -325,6 +325,7 @@ resource "aws_config_configuration_recorder_status" "audit" {
 }
 
 resource "aws_s3_bucket_notification" "audit_config" {
+  provider    = aws.audit
   bucket      = aws_s3_bucket.audit_config.id
   eventbridge = true
 }

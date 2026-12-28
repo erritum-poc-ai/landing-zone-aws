@@ -261,6 +261,7 @@ resource "aws_cloudtrail" "org" {
 }
 
 resource "aws_s3_bucket_notification" "log_archive" {
+  provider    = aws.log_archive
   bucket      = aws_s3_bucket.log_archive.id
   eventbridge = true
 }
