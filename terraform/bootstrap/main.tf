@@ -297,6 +297,23 @@ data "aws_iam_policy_document" "security_apply" {
   }
 
   statement {
+    sid    = "ManageTrailDeliveryTopic"
+    effect = "Allow"
+    actions = [
+      "sns:CreateTopic",
+      "sns:DeleteTopic",
+      "sns:GetTopicAttributes",
+      "sns:SetTopicAttributes",
+      "sns:ListTagsForResource",
+      "sns:TagResource",
+      "sns:UntagResource"
+    ]
+    resources = [
+      "arn:aws:sns:${local.selected_region}:${var.aws_management_account_id}:${var.naming_prefix}-org-trail-delivery"
+    ]
+  }
+
+  statement {
     sid    = "ManageOrganizationTrail"
     effect = "Allow"
     actions = [

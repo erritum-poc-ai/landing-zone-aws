@@ -163,3 +163,7 @@ Applying Google SRE Workbook practices (non-conflicting with AWS):
 | State backend | HCP Terraform (`cloud {}`) | S3 + DynamoDB per account | Removes per-repo backend bootstrapping and gives native OIDC + VCS runs; introduces HCP tier boundaries for teams/drift ([ADR 0002](decisions/0002-remote-state-and-hcp-workspaces.md)). |
 | Log Lock mode | S3 Object Lock **Governance** (365d) | S3 Object Lock **Compliance** (365d–7y) | Governance allows break-glass cleanup during POC tear-down with explicit permission while blocking accidental deletion; prod regulated workloads should upgrade to Compliance mode. |
 | Policy enforcement | Dual OPA + Sentinel (5 core policies) | Sentinel only | 5 policies fit HCP Free tier's 1-set/5-policy cap, while OPA (`conftest`) runs free in GitHub Actions PR CI regardless of HCP tier. |
+
+### Proposed CloudTrail delivery notifications
+
+The management account publishes delivery metadata to an SNS topic in the selected Region. Only the organization trail is granted service access to publish. The topic uses the management monitoring key with a separate SNS encryption context. It has no automatic subscriptions. Review message volume, cost, recipients and topic access before rollout. Verify the rendered bootstrap policy in Access Analyzer, validate key access and confirm CloudTrail delivery status before relying on notifications. No log contents should be sent to subscribers.

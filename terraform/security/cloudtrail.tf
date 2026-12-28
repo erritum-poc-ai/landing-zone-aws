@@ -246,7 +246,7 @@ resource "aws_s3_bucket_policy" "log_archive" {
 }
 
 resource "aws_cloudtrail" "org" {
-  # checkov:skip=CKV_AWS_252:CloudTrail SNS delivery notifications are deferred to Phase 2 for POC frugality.
+  sns_topic_name                = aws_sns_topic.trail_delivery.name
   name                          = local.org_trail_name
   s3_bucket_name                = aws_s3_bucket.log_archive.id
   is_organization_trail         = true
@@ -257,11 +257,42 @@ resource "aws_cloudtrail" "org" {
 
   cloud_watch_logs_group_arn = "${aws_cloudwatch_log_group.trail.arn}:*"
   cloud_watch_logs_role_arn  = aws_iam_role.trail_logs.arn
-  depends_on                 = [aws_s3_bucket_policy.log_archive, aws_iam_role_policy.trail_logs]
+  depends_on                 = [aws_s3_bucket_policy.log_archive, aws_iam_role_policy.trail_logs, aws_sns_topic_policy.trail_delivery]
 }
 
 resource "aws_s3_bucket_notification" "log_archive" {
   provider    = aws.log_archive
   bucket      = aws_s3_bucket.log_archive.id
   eventbridge = true
+}
+
+# Subscribers require a separate review because messages contain log locations.
+resource "aws_sns_topic" "trail_delivery" {
+  name              = "${local.org_trail_name}-delivery"
+  kms_master_key_id = aws_kms_key.trail_logs.arn
+}
+
+resource "aws_sns_topic_policy" "trail_delivery" {
+  arn = aws_sns_topic.trail_delivery.arn
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid       = "OnlyAllowThisTrailToPublish"
+        Effect    = "Allow"
+        Principal = { Service = "cloudtrail.amazonaws.com" }
+        Action    = "sns:Publish"
+        Resource  = aws_sns_topic.trail_delivery.arn
+        Condition = { ArnEquals = { "aws:SourceArn" = local.org_trail_arn } }
+      },
+      {
+        Sid       = "RequireSecureTransport"
+        Effect    = "Deny"
+        Principal = "*"
+        Action    = "sns:Publish"
+        Resource  = aws_sns_topic.trail_delivery.arn
+        Condition = { Bool = { "aws:SecureTransport" = "false" } }
+      }
+    ]
+  })
 }
