@@ -139,6 +139,11 @@ run "retirement_retains_account_and_removes_only_its_publications" {
   }
 
   assert {
+    condition     = length(aws_ssm_parameter.workload_repo_values) > 0 && alltrue([for p in aws_ssm_parameter.workload_repo_values : p.type == "SecureString" && p.tier == "Standard" && p.key_id == "alias/aws/ssm"])
+    error_message = "Every published routing parameter must use standard-tier KMS encryption."
+  }
+
+  assert {
     condition     = toset(keys(aws_budgets_budget.workload_monthly)) == toset(["other-app-dev"]) && length(aws_ssm_parameter.workload_repo_values) == 4 && alltrue([for key in keys(aws_ssm_parameter.workload_repo_values) : startswith(key, "other-app-dev/")])
     error_message = "Retirement must suppress only the retiring workload's budget and routing parameters."
   }

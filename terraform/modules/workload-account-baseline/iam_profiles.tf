@@ -26,7 +26,7 @@ locals {
 data "aws_iam_policy_document" "workload_permissions_boundary" {
   count = var.create_permissions_boundary ? 1 : 0
 
-  # checkov:skip=CKV_AWS_356:Read-only describe/list permissions in a permissions boundary require wildcard resource scope; write actions below are strictly prefix-scoped.
+  # Read-only describe/list permissions in a permissions boundary require wildcard resource scope; write actions below are strictly prefix-scoped.
   statement {
     sid    = "AllowReadOnlyInspectionInSelectedRegion"
     effect = "Allow"
@@ -191,7 +191,7 @@ resource "aws_iam_policy" "workload_permissions_boundary" {
 data "aws_iam_policy_document" "profile_ssm_deploy_targets_hcp" {
   count = contains(local.iam_profile_set, "ssm-deploy-targets") ? 1 : 0
 
-  # checkov:skip=CKV_AWS_356:ssm:DescribeParameters reads metadata after PutParameter and does not support resource-level ARN scoping; constrained by aws:RequestedRegion (mirrors PR #45).
+  # ssm:DescribeParameters reads metadata after PutParameter and does not support resource-level ARN scoping; constrained by aws:RequestedRegion (mirrors PR #45).
   statement {
     sid    = "ManageAppDeployTargetSSMParameters"
     effect = "Allow"
@@ -382,7 +382,7 @@ resource "aws_iam_role_policy" "profile_spa_cloudfront_s3_gha" {
 data "aws_iam_policy_document" "profile_http_api_lambda_apigw_hcp" {
   count = contains(local.iam_profile_set, "http-api-lambda-apigw") ? 1 : 0
 
-  # checkov:skip=CKV_AWS_356:logs:DescribeLogGroups does not support resource-level ARN scoping; constrained by aws:RequestedRegion.
+  # logs:DescribeLogGroups does not support resource-level ARN scoping; constrained by aws:RequestedRegion.
   statement {
     sid    = "ManageScopedLambdaExecutionRoles"
     effect = "Allow"

@@ -27,3 +27,8 @@ output "guardduty_detector_id" {
   description = "GuardDuty detector ID in erritum-audit (null if disabled)."
   value       = var.enable_guardduty ? aws_guardduty_detector.audit[0].id : null
 }
+
+output "trail_delivery_topic_arn" {
+  description = "Encrypted delivery notification topic. Subscribers must be approved separately."
+  value       = aws_sns_topic.trail_delivery.arn
+}

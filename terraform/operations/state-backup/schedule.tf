@@ -1,5 +1,5 @@
 resource "aws_sqs_queue" "failures" {
-  # checkov:skip=CKV2_AWS_73:SSE-SQS protects a failure queue whose payload contains only Scheduler context, not state or credentials.
+  # SSE-SQS protects a failure queue whose payload contains only Scheduler context, not state or credentials.
   name                      = "${local.name}-failures"
   sqs_managed_sse_enabled   = true
   message_retention_seconds = 1209600
@@ -10,7 +10,7 @@ resource "aws_scheduler_schedule_group" "backup" {
 }
 
 resource "aws_scheduler_schedule" "backup" {
-  # checkov:skip=CKV_AWS_297:Scheduler payload contains only the invocation context, never the token or state.
+  kms_key_arn                  = aws_kms_key.backup.arn
   name                         = "daily"
   group_name                   = aws_scheduler_schedule_group.backup.name
   schedule_expression          = "cron(45 2 * * ? *)"

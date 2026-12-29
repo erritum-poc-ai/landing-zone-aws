@@ -26,6 +26,18 @@ resource "aws_kms_key" "trail_logs" {
             "kms:EncryptionContext:aws:logs:arn" = "arn:aws:logs:${var.primary_region}:${local.management_account_id}:log-group:/aws/cloudtrail/${local.org_trail_name}"
           }
         }
+      },
+      {
+        Sid       = "EncryptTrailNotifications"
+        Effect    = "Allow"
+        Principal = { Service = "cloudtrail.amazonaws.com" }
+        Action    = ["kms:GenerateDataKey*", "kms:Decrypt"]
+        Resource  = "*"
+        Condition = {
+          StringEquals = {
+            "kms:EncryptionContext:aws:sns:topicArn" = "arn:aws:sns:${var.primary_region}:${local.management_account_id}:${local.org_trail_name}-delivery"
+          }
+        }
       }
     ]
   })

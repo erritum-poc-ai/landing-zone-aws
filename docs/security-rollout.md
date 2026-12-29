@@ -23,3 +23,34 @@ The Sydney list prices below use the December 2026 AWS Price List API offers for
 For example, two initial key versions, 10,000 ordinary KMS calls, 1 GB ingested, 12 GB-months of log storage, 1 GB-month of access logs and 1,000 traces stored and accessed come to about $3.13/month before other requests. This example excludes the underlying landing zone and is not a spending cap. Reprice with actual volumes and obtain budget approval before deployment.
 
 For a new installation, create the account-specific destinations before the source workspaces plan. Verify bucket ownership and Region, then validate delivery grants for the source buckets against the audit and archive execution roles. The management execution role needs permission to pass the CloudWatch delivery role to CloudTrail. Restrict that grant to the named role and service. Confirm the plan contains no deletion or replacement of existing protected resources. Keep the reviewed plan and post-apply evidence in the private operations journal.
+
+## Standing access, routing metadata and backup concurrency
+
+Review the three changes independently before any apply. Keep the existing
+region, budget, recorder scope and disabled schedules. Stop if a precondition
+cannot be verified.
+
+1. **Identity Center.** The existing platform-admin permission set retains its
+   name and account assignments to preserve role references. Its new policy is
+   SecurityAudit. Inventory all assigned groups, including extra assignments,
+   and confirm that routine writes use the approved deployment roles. Verify
+   independent MFA recovery in every account using the
+   [incident procedure](runbooks/incident-and-postmortem.md) before detaching
+   AdministratorAccess. Confirm read access and a denied write in a test
+   account. If recovery depends on this permission set, block rollout.
+2. **Parameter Store.** Only non-secret account routing data belongs here.
+   Standard SecureString uses the regional AWS managed SSM key. It has no
+   customer key rental fee or custom key policy. Restrict access with SSM IAM
+   paths and keep Terraform state protected. Confirm KMS request usage stays
+   within the current allowance. Check the plan for replacement of existing
+   String parameters. If conversion requires replacement, migrate readers
+   through a staged parallel path before retiring the old parameter. Verify
+   every client requests decryption and resolves exactly the old value in its
+   own account. Do not print decrypted values or use these paths for secrets.
+3. **Backup Lambda.** Reserved concurrency limits in-flight backups to one.
+   No provisioned concurrency is requested. Check the log archive account in
+   the approved region with `aws lambda get-account-settings --region "$AWS_REGION" --query AccountLimit.UnreservedConcurrentExecutions`.
+   Before the first reservation require at least 101 unreserved executions
+   so that 100 remain. Confirm the deployment role can manage the reservation
+   and inspect retries, throttling and dead-letter delivery before scheduling.
+   If the quota is insufficient, leave the current deployment unchanged.

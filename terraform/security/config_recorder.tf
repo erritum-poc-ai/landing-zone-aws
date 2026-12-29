@@ -123,7 +123,6 @@ resource "aws_iam_service_linked_role" "audit_config" {
 
 resource "aws_s3_bucket" "audit_config" {
   # checkov:skip=CKV_AWS_144:Single-region audit scope; cross-region replication is not permitted.
-  # checkov:skip=CKV2_AWS_62:No event-driven consumer is required for Config delivery history.
   provider = aws.audit
   bucket   = "${var.naming_prefix}-audit-config-${local.audit_account}"
 }
@@ -323,4 +322,10 @@ resource "aws_config_configuration_recorder_status" "audit" {
   is_enabled = true
 
   depends_on = [aws_config_delivery_channel.audit]
+}
+
+resource "aws_s3_bucket_notification" "audit_config" {
+  provider    = aws.audit
+  bucket      = aws_s3_bucket.audit_config.id
+  eventbridge = true
 }
