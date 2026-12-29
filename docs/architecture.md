@@ -92,7 +92,7 @@ The region-boundary file describes one approved Region. Account opt-in is a sepa
    - AWS Tag Policies enforce canonical casing and allowed values (`environment` in `dev|staging|prod|sandbox`, `managed-by=terraform`, `org=erritum-poc-ai`, `data-classification` in `public|internal|confidential|restricted`).
    - OPA (`.rego`, run in CI via `conftest` and/or HCP Terraform) and Sentinel (`.sentinel`, fits within HCP Free tier's 1 policy set / 5 policies cap) enforce **mandatory presence** of all 7 tags plus no public S3, no `0.0.0.0/0` SG ingress, allowed regions only, and no static IAM keys.
 3. **Identity (Zero IAM Users, Zero Static Keys):**
-   - Humans sign in via IAM Identity Center (built-in directory for POC, MFA required) using three least-privilege permission sets: `erritum-platform-admin` (4h session), `erritum-deployer` (2h session), `erritum-read-only` (8h session).
+   - Humans sign in via IAM Identity Center (built-in directory for POC, MFA required) using three least-privilege permission sets: `erritum-platform-admin` (legacy name, SecurityAudit only, 4h session), `erritum-deployer` (2h session), `erritum-read-only` (8h session).
    - Automation authenticates via HCP Terraform OIDC dynamic provider credentials (`app.terraform.io`, audience `aws.workload.identity`, `sub` pinned to exact `organization:project:workspace:run_phase`).
    - **Pre-apply validation requirement:** Every IAM policy in this repo MUST be validated with `aws accessanalyzer validate-policy` once the AWS management account is provisioned (not yet run during offline scaffolding).
 4. **Detective & Audit:**

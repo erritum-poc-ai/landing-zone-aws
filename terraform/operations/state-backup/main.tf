@@ -130,17 +130,18 @@ resource "aws_lambda_function" "backup" {
 
   # checkov:skip=CKV_AWS_117:Outbound HTTPS to HCP requires internet access; no private-network dependency or NAT gateway is used.
   # checkov:skip=CKV_AWS_272:The reviewed repository source is packaged by Terraform; a signing pipeline is not available in this POC.
-  # checkov:skip=CKV_AWS_115:Unreserved concurrency is required by the existing low-quota environment.
-  function_name    = local.name
-  description      = "Read HCP state and write encrypted snapshots; never modify HCP state"
-  filename         = archive_file.backup.output_path
-  source_code_hash = archive_file.backup.output_base64sha256
-  role             = aws_iam_role.backup.arn
-  runtime          = "python3.13"
-  handler          = "scripts.state_backup.handler"
-  timeout          = 540
-  memory_size      = 256
-  kms_key_arn      = aws_kms_key.backup.arn
+  # Serialize snapshots without paying for provisioned concurrency.
+  reserved_concurrent_executions = 1
+  function_name                  = local.name
+  description                    = "Read HCP state and write encrypted snapshots; never modify HCP state"
+  filename                       = archive_file.backup.output_path
+  source_code_hash               = archive_file.backup.output_base64sha256
+  role                           = aws_iam_role.backup.arn
+  runtime                        = "python3.13"
+  handler                        = "scripts.state_backup.handler"
+  timeout                        = 540
+  memory_size                    = 256
+  kms_key_arn                    = aws_kms_key.backup.arn
 
   dead_letter_config {
     target_arn = aws_sqs_queue.failures.arn
