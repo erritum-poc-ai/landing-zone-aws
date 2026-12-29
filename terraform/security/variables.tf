@@ -91,3 +91,19 @@ variable "enable_inspector" {
   type        = bool
   default     = false
 }
+
+variable "control_rollout_approved" {
+  description = "Set only after the owner approves the cost, scope and prerequisite review in docs/aws-nine-controls.md."
+  type        = bool
+  default     = false
+}
+
+variable "trail_replica_key_arn" {
+  description = "Melbourne key ARN from the verified destination vault."
+  type        = string
+}
+
+variable "config_replica_key_arn" {
+  description = "Melbourne key ARN from the verified destination vault."
+  type        = string
+}

@@ -1,8 +1,4 @@
 # Regional vaults must be preflighted by the bucket owner before rollout.
-variable "config_replica_key_arn" {
-  description = "Melbourne key ARN from the verified destination vault."
-  type        = string
-}
 
 locals {
   config_writer_name = "erritum-lz-config-replication"

@@ -180,6 +180,13 @@ resource "aws_config_configuration_recorder" "audit" {
     }
   }
 
+  lifecycle {
+    precondition {
+      condition     = var.control_rollout_approved == true
+      error_message = "This is a proposal. An approved change record and verified prerequisites are required before rollout."
+    }
+  }
+
   recording_mode {
     recording_frequency = "CONTINUOUS"
   }

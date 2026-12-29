@@ -151,6 +151,10 @@ resource "aws_lambda_function" "backup" {
     }
   }
   lifecycle {
+    precondition {
+      condition     = var.control_rollout_approved == true
+      error_message = "This is a proposal. An approved change record and verified prerequisites are required before rollout."
+    }
     postcondition {
       condition     = self.code_sha256 == var.release.sha256
       error_message = "The deployed signed ZIP digest differs from the approved release."

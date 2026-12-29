@@ -164,5 +164,5 @@ run "block_unapproved_rollout" {
   variables {
     control_rollout_approved = false
   }
-  expect_failures = [var.control_rollout_approved]
+  expect_failures = [aws_lambda_function.backup]
 }
