@@ -1,5 +1,7 @@
 # Independent HCP Terraform state backup
 
+**Proposed prerequisites.** Follow [the control rollout gates](../aws-nine-controls.md) before using this runbook. Deployment now requires a reviewed signed ZIP version, signing profile and approved private network allocation.
+
 **Status:** This configuration is not evidence that a backup is deployed or recoverable. Until a real deployment, confirmed schedule, delivery and recovery validation exist, treat the independent backup as **UNVERIFIED**.
 
 ## Design and boundaries

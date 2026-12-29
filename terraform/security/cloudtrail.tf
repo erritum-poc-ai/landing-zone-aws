@@ -61,6 +61,27 @@ data "aws_iam_policy_document" "cloudtrail_kms" {
     }
   }
 
+  # Delegate only the archive replication role, without a key/role creation cycle.
+  statement {
+    sid = "DecryptTrailForReplication"
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:aws:iam::${local.log_archive_account}:root"]
+    }
+    actions   = ["kms:Decrypt"]
+    resources = ["*"]
+    condition {
+      test     = "ArnEquals"
+      variable = "aws:PrincipalArn"
+      values   = ["arn:aws:iam::${local.log_archive_account}:role/${local.trail_writer_name}"]
+    }
+    condition {
+      test     = "StringEquals"
+      variable = "kms:ViaService"
+      values   = ["s3.${var.primary_region}.amazonaws.com"]
+    }
+  }
+
   statement {
     sid = "AllowAuditAccountDecryptLogs"
     condition {
@@ -98,7 +119,6 @@ resource "aws_kms_alias" "cloudtrail" {
 }
 
 resource "aws_s3_bucket" "log_archive" {
-  # checkov:skip=CKV_AWS_144:Cross-region replication is intentionally disabled for POC frugality and single-region Australia residency baseline.
   provider = aws.log_archive
 
   bucket              = var.log_archive_bucket_name

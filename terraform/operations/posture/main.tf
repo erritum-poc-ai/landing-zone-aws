@@ -15,22 +15,6 @@ locals {
   trail_arn          = "arn:aws:cloudtrail:${local.region}:${local.management_account}:trail/erritum-org-trail"
 }
 
-# Build on the apply worker; HCP plan and apply do not share a local ZIP.
-resource "archive_file" "checker" {
-  type             = "zip"
-  output_file_mode = "0644"
-  output_path      = "${path.root}/.terraform/posture-lambda.zip"
-
-  source {
-    content  = file("${path.root}/../../../scripts/daily_posture.py")
-    filename = "scripts/daily_posture.py"
-  }
-
-  source {
-    content  = file("${path.root}/../../../scripts/posture_lambda.py")
-    filename = "scripts/posture_lambda.py"
-  }
-}
 
 resource "aws_cloudwatch_log_group" "checker" {
   name              = local.log_group
@@ -43,13 +27,18 @@ resource "aws_lambda_function" "checker" {
     mode = "Active"
   }
 
-  # checkov:skip=CKV_AWS_117:No private network dependencies; needs outbound HTTPS to HCP and GitHub without a NAT Gateway.
-  # checkov:skip=CKV_AWS_272:Package is built from reviewed Terraform and Python sources and pinned to the archive hash. No AWS Signer pipeline in this POC.
   # Reserved concurrency is opt-in; AWS cannot reserve capacity in accounts below its unreserved concurrency minimum. No public trigger.
-  function_name                  = local.name
-  description                    = "Report daily AWS and HCP Terraform posture without modifying either platform"
-  filename                       = archive_file.checker.output_path
-  source_code_hash               = archive_file.checker.output_base64sha256
+  function_name           = local.name
+  description             = "Report daily AWS and HCP Terraform posture without modifying either platform"
+  code_signing_config_arn = aws_lambda_code_signing_config.release.arn
+  s3_bucket               = local.release_bucket
+  s3_key                  = var.release.key
+  s3_object_version       = var.release.version
+  source_code_hash        = var.release.sha256
+  vpc_config {
+    subnet_ids         = module.runtime.subnets
+    security_group_ids = [module.runtime.security_group]
+  }
   runtime                        = "python3.13"
   handler                        = "scripts.posture_lambda.handler"
   role                           = aws_iam_role.checker.arn
@@ -83,6 +72,10 @@ resource "aws_lambda_function" "checker" {
   }
 
   lifecycle {
+    postcondition {
+      condition     = self.code_sha256 == var.release.sha256
+      error_message = "The deployed signed ZIP digest differs from the approved release."
+    }
     precondition {
       condition     = length(toset([local.account, local.management_account, local.archive_account])) == 3
       error_message = "Use distinct management, log archive, and audit accounts."

@@ -1,14 +1,10 @@
 # Audit AWS Config recorder
 
-Issue #26 covers a customer-managed recorder in the **audit account and selected Region only**. It records continuously to support the currently enabled Security Hub CSPM AWS Foundational Security Best Practices v1.0.0 and CIS AWS Foundations Benchmark v1.2.0 standards. The Config service-linked role handles recording; a separate private, versioned, SSE-S3 encrypted bucket stores configuration history for the existing `log_retention_days` period. Existing organization aggregation does not create recordings. No management-account or log-archive recorder is configured here.
+This proposal changes the audit account recorder in Sydney from the scoped CSPM list to continuous recording of all supported types, including global IAM types. The management and workload accounts do not receive new recorders. The organisation aggregator remains separate.
 
 ## Recording scope and cost
 
-- The explicit inclusion list is the AWS Config supported subset of the resource types listed for these two standards, as checked on 2026-12-19 against [CSPM recording requirements](https://docs.aws.amazon.com/securityhub/latest/userguide/controls-config-resources.html) and [AWS Config supported resource types](https://docs.aws.amazon.com/config/latest/developerguide/resource-config-reference.html). It includes the four legacy global IAM types in the selected Region and does not record `AWS::Config::ResourceCompliance`.
-- AWS's CSPM requirements page listed `AWS::AppSync::ApiCache`, `AWS::RedshiftServerless::Workgroup`, and `AWS::WorkSpaces::WorkSpace`, but those names were absent from the Config supported-resource list on 2026-12-19. They are deliberately excluded pending verification; associated control coverage is **unverified**, not presumed complete.
-- An explicit inclusion list does **not** automatically expand when AWS adds a new resource type or CSPM control. Reconcile the list and regional support whenever standards or controls change, including when `auto_enable_controls` adds a control. Check CSPM for `WARNING` findings and Config.1; never assume all controls are covered merely because the recorder is running.
-- Configuration recording, CSPM checks and S3 storage/requests are metered. The initial inventory and subsequent changes determine actual costs; see [AWS Config pricing](https://aws.amazon.com/config/pricing/), [Security Hub CSPM pricing](https://aws.amazon.com/security-hub/cspm/pricing/) and [S3 pricing](https://aws.amazon.com/s3/pricing/). Confirm project plan and spend-limit status in AWS Settings before deployment and review actual spend afterwards.
-- The S3 bucket's access logging is deferred consistently with the POC archive; CloudTrail management events are already enabled. S3 data events, access logging and related costs remain a follow-up rather than being implied by the bucket policy.
+Review [the estimate and rollout gates](../aws-nine-controls.md) before any change. Newly supported types can increase item counts automatically. Compare daily item counts and the initial inventory against the prior month. Keep continuous recording for existing security controls. Confirm the regional access log sink and Melbourne replica vault before rollout.
 
 ## Deployment and verification
 

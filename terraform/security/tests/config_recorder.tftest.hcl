@@ -1,3 +1,9 @@
+variables {
+  control_rollout_approved = true
+  config_replica_key_arn   = "arn:aws:kms:ap-southeast-4:333333333333:key/01234567-0123-0123-0123-012345678901"
+  trail_replica_key_arn    = "arn:aws:kms:ap-southeast-4:222222222222:key/01234567-0123-0123-0123-012345678901"
+}
+
 mock_provider "aws" {
   mock_data "aws_iam_policy_document" {
     defaults = { json = "{}" }
@@ -43,12 +49,11 @@ run "audit_config_recorder" {
 
   assert {
     condition = (
-      !aws_config_configuration_recorder.audit.recording_group[0].all_supported &&
-      aws_config_configuration_recorder.audit.recording_group[0].recording_strategy[0].use_only == "INCLUSION_BY_RESOURCE_TYPES" &&
-      alltrue([for t in ["AWS::IAM::User", "AWS::IAM::Role", "AWS::IAM::Policy", "AWS::IAM::Group", "AWS::EC2::SecurityGroup", "AWS::S3::Bucket"] : contains(aws_config_configuration_recorder.audit.recording_group[0].resource_types, t)]) &&
-      !contains(aws_config_configuration_recorder.audit.recording_group[0].resource_types, "AWS::Config::ResourceCompliance")
+      aws_config_configuration_recorder.audit.recording_group[0].all_supported &&
+      aws_config_configuration_recorder.audit.recording_group[0].include_global_resource_types &&
+      aws_config_configuration_recorder.audit.recording_group[0].recording_strategy[0].use_only == "ALL_SUPPORTED_RESOURCE_TYPES"
     )
-    error_message = "The recorder must use the scoped CSPM list, including IAM and excluding ResourceCompliance."
+    error_message = "Record every supported type including global IAM resources."
   }
 
   assert {
@@ -97,4 +102,50 @@ run "cloudtrail_key_separation" {
     ]) == 1
     error_message = "The audit account must decrypt through regional S3."
   }
+}
+
+run "trail_replication" {
+  command = plan
+  assert {
+    condition = alltrue([for r in aws_s3_bucket_replication_configuration.log_archive.rule :
+      r.status == "Enabled" && one(r.delete_marker_replication).status == "Disabled" &&
+      one(one(r.source_selection_criteria).sse_kms_encrypted_objects).status == "Enabled" &&
+      one(one(r.destination).encryption_configuration).replica_kms_key_id == var.trail_replica_key_arn
+    ]) && length(aws_s3_bucket_replication_configuration.log_archive.rule) == 1
+    error_message = "Encrypted versions must replicate under the designated key without forwarding deletes."
+  }
+}
+run "reject_trail_wrong_region" {
+  command = plan
+  variables {
+    trail_replica_key_arn = "arn:aws:kms:us-east-1:222222222222:key/01234567-0123-0123-0123-012345678901"
+  }
+  expect_failures = [aws_s3_bucket_replication_configuration.log_archive]
+}
+
+run "config_replication" {
+  command = plan
+  assert {
+    condition = alltrue([for r in aws_s3_bucket_replication_configuration.audit_config.rule :
+      r.status == "Enabled" && one(r.delete_marker_replication).status == "Disabled" &&
+      one(one(r.source_selection_criteria).sse_kms_encrypted_objects).status == "Enabled" &&
+      one(one(r.destination).encryption_configuration).replica_kms_key_id == var.config_replica_key_arn
+    ]) && length(aws_s3_bucket_replication_configuration.audit_config.rule) == 1
+    error_message = "Encrypted versions must replicate under the designated key without forwarding deletes."
+  }
+}
+run "reject_config_wrong_region" {
+  command = plan
+  variables {
+    config_replica_key_arn = "arn:aws:kms:us-east-1:333333333333:key/01234567-0123-0123-0123-012345678901"
+  }
+  expect_failures = [aws_s3_bucket_replication_configuration.audit_config]
+}
+
+run "block_unapproved_rollout" {
+  command = plan
+  variables {
+    control_rollout_approved = false
+  }
+  expect_failures = [var.control_rollout_approved]
 }

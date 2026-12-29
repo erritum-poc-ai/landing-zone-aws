@@ -1,5 +1,7 @@
 # Daily AWS and Terraform posture checks
 
+**Proposed prerequisites.** Follow [the control rollout gates](../aws-nine-controls.md) before using this runbook. Deployment now requires a reviewed signed ZIP version, signing profile and approved private network allocation.
+
 GitHub's **Terraform CI** now runs on `main` daily at 02:17 Australia/Sydney (including weekends) and supports **Run workflow** for a manual check. This covers static format, validate, lint, Checkov, and OPA checks, not live infrastructure. The old weekday workflow only emitted a reminder and is retired.
 
 ## AWS-hosted reporter
@@ -15,7 +17,7 @@ The Terraform roots at [`terraform/operations/posture-reader`](../../terraform/o
 
 ## Recover from a partial apply
 
-Use the failed run's logs and the workspace's resource inventory before retrying. Terraform may already track some of the AWS resources. Keep them in state; do not recreate, import, or delete them merely because the run failed. For this checker's Lambda resource, the AWS provider reads function versions and code-signing configuration during refresh; the deployment roles need those narrowly scoped Lambda read permissions. If a new upload requires rebuilding a previously tracked local ZIP, select only `archive_file.checker` for replacement, never an AWS resource just to regenerate the package. Review the new plan, keep the daily schedule disabled, and use manual confirmation.
+Use the failed run's logs and the workspace's resource inventory before retrying. Terraform may already track some of the AWS resources. Keep them in state; do not recreate, import, or delete them merely because the run failed. For this checker's Lambda resource, the AWS provider reads function versions and code-signing configuration during refresh; the deployment roles need those narrowly scoped Lambda read permissions. For a new release, use the [signed ZIP procedure](../aws-nine-controls.md). Never replace the function to regenerate a package. Review the new plan, keep the daily schedule disabled, and use manual confirmation.
 
 ## Private reporter alternative
 
