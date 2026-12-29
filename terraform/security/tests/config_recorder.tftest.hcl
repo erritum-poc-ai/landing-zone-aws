@@ -69,3 +69,32 @@ run "audit_config_recorder" {
     error_message = "Config delivery must use a private, versioned and encrypted bucket."
   }
 }
+
+run "cloudtrail_key_separation" {
+  command = plan
+
+  variables {
+    log_archive_execution_role_arn = "arn:aws:iam::222222222222:role/erritum-lz-security-execution"
+  }
+
+  assert {
+    condition = length([
+      for s in data.aws_iam_policy_document.cloudtrail_kms.statement : s.sid
+      if s.sid == "AllowLogArchiveAccountAdmin" &&
+      contains(s.actions, "kms:PutKeyPolicy") &&
+      !contains(s.actions, "kms:*") && !contains(s.actions, "kms:Decrypt") &&
+      anytrue([for c in s.condition : c.variable == "aws:PrincipalArn" && c.test == "ArnEquals" && toset(c.values) == toset(["arn:aws:iam::222222222222:root", var.log_archive_execution_role_arn])])
+    ]) == 1
+    error_message = "Only the archive execution role and recovery root may administer the key without receiving blanket key usage."
+  }
+
+  assert {
+    condition = length([
+      for s in data.aws_iam_policy_document.cloudtrail_kms.statement : s.sid
+      if s.sid == "AllowAuditAccountDecryptLogs" &&
+      contains(s.actions, "kms:Decrypt") &&
+      anytrue([for c in s.condition : c.variable == "kms:ViaService" && c.test == "StringEquals" && toset(c.values) == toset(["s3.${var.primary_region}.amazonaws.com"])])
+    ]) == 1
+    error_message = "The audit account must decrypt through regional S3."
+  }
+}

@@ -5,9 +5,8 @@
 # --policy-type RESOURCE_POLICY` before live apply.
 
 data "aws_iam_policy_document" "cloudtrail_kms" {
-  # checkov:skip=CKV_AWS_356:AWS KMS key policies are resource-based policies attached directly to the key and require Resource "*" per AWS KMS specification.
-  # checkov:skip=CKV_AWS_111:KMS key policy grants admin to log-archive root and scopes CloudTrail encryption with aws:SourceAccount and aws:SourceArn.
-  # checkov:skip=CKV_AWS_109:KMS key policy requires log-archive root administration to prevent an unmanageable CMK.
+  # KMS requires "*" for the attached key. Keep recovery and rotation
+  # administrative, with no data-plane grant to the account administrator.
   statement {
     sid    = "AllowLogArchiveAccountAdmin"
     effect = "Allow"
@@ -15,7 +14,24 @@ data "aws_iam_policy_document" "cloudtrail_kms" {
       type        = "AWS"
       identifiers = ["arn:aws:iam::${local.log_archive_account}:root"]
     }
-    actions   = ["kms:*"]
+    actions = [
+      "kms:DescribeKey", "kms:GetKeyPolicy", "kms:PutKeyPolicy", "kms:ListKeyPolicies",
+      "kms:EnableKey", "kms:DisableKey", "kms:UpdateKeyDescription",
+      "kms:EnableKeyRotation", "kms:DisableKeyRotation", "kms:GetKeyRotationStatus",
+      "kms:TagResource", "kms:UntagResource", "kms:ListResourceTags",
+      "kms:CreateAlias", "kms:UpdateAlias", "kms:DeleteAlias",
+      "kms:ScheduleKeyDeletion", "kms:CancelKeyDeletion"
+    ]
+    condition {
+      test     = "StringEquals"
+      variable = "aws:RequestedRegion"
+      values   = [var.primary_region]
+    }
+    condition {
+      test     = "ArnEquals"
+      variable = "aws:PrincipalArn"
+      values   = ["arn:aws:iam::${local.log_archive_account}:root", var.log_archive_execution_role_arn]
+    }
     resources = ["*"]
   }
 
@@ -46,7 +62,12 @@ data "aws_iam_policy_document" "cloudtrail_kms" {
   }
 
   statement {
-    sid    = "AllowAuditAccountDecryptLogs"
+    sid = "AllowAuditAccountDecryptLogs"
+    condition {
+      test     = "StringEquals"
+      variable = "kms:ViaService"
+      values   = ["s3.${var.primary_region}.amazonaws.com"]
+    }
     effect = "Allow"
     principals {
       type        = "AWS"
