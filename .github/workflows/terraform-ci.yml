@@ -44,6 +44,8 @@ jobs:
           - terraform/operations/posture
           - terraform/operations/posture-reader
           - terraform/operations/state-backup
+          - terraform/modules/private-lambda
+          - terraform/modules/replica-writer
           - terraform/modules/account-vending
           - terraform/modules/workload-account-baseline
           - terraform/modules/workspace-iam-role

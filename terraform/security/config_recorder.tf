@@ -1,120 +1,4 @@
-# Customer-managed recorder for the audit account only. Resource types are the
-# Config-supported subset of the FSBP v1.0.0 and CIS v1.2.0 requirements as of
-# 2026-12-19; review the list when enabled controls or AWS support change.
-# https://docs.aws.amazon.com/securityhub/latest/userguide/controls-config-resources.html
-locals {
-  audit_config_resource_types = [
-    "AWS::ACM::Certificate",
-    "AWS::ApiGateway::DomainName",
-    "AWS::ApiGateway::Stage",
-    "AWS::ApiGatewayV2::Stage",
-    "AWS::AppSync::GraphQLApi",
-    "AWS::AutoScaling::AutoScalingGroup",
-    "AWS::AutoScaling::LaunchConfiguration",
-    "AWS::Backup::RecoveryPoint",
-    "AWS::Bedrock::DataSource",
-    "AWS::BedrockAgentCore::BrowserCustom",
-    "AWS::BedrockAgentCore::CodeInterpreterCustom",
-    "AWS::BedrockAgentCore::Gateway",
-    "AWS::BedrockAgentCore::Runtime",
-    "AWS::CloudFormation::Stack",
-    "AWS::CloudFront::Distribution",
-    "AWS::CloudTrail::EventDataStore",
-    "AWS::CodeBuild::Project",
-    "AWS::CodeBuild::ReportGroup",
-    "AWS::Cognito::IdentityPool",
-    "AWS::Cognito::UserPool",
-    "AWS::Connect::Instance",
-    "AWS::DMS::Endpoint",
-    "AWS::DMS::ReplicationInstance",
-    "AWS::DMS::ReplicationTask",
-    "AWS::DataSync::Task",
-    "AWS::DynamoDB::Table",
-    "AWS::EC2::ClientVpnEndpoint",
-    "AWS::EC2::Instance",
-    "AWS::EC2::LaunchTemplate",
-    "AWS::EC2::NetworkAcl",
-    "AWS::EC2::NetworkInterface",
-    "AWS::EC2::SecurityGroup",
-    "AWS::EC2::SnapshotBlockPublicAccess",
-    "AWS::EC2::SpotFleet",
-    "AWS::EC2::Subnet",
-    "AWS::EC2::TransitGateway",
-    "AWS::EC2::VPCBlockPublicAccessOptions",
-    "AWS::EC2::VPNConnection",
-    "AWS::EC2::Volume",
-    "AWS::ECR::Repository",
-    "AWS::ECS::CapacityProvider",
-    "AWS::ECS::Cluster",
-    "AWS::ECS::Service",
-    "AWS::ECS::TaskDefinition",
-    "AWS::ECS::TaskSet",
-    "AWS::EFS::AccessPoint",
-    "AWS::EFS::FileSystem",
-    "AWS::EKS::Cluster",
-    "AWS::EKS::Nodegroup",
-    "AWS::EMR::SecurityConfiguration",
-    "AWS::ElasticBeanstalk::Environment",
-    "AWS::ElasticLoadBalancing::LoadBalancer",
-    "AWS::ElasticLoadBalancingV2::Listener",
-    "AWS::ElasticLoadBalancingV2::LoadBalancer",
-    "AWS::Elasticsearch::Domain",
-    "AWS::Glue::Job",
-    "AWS::Glue::MLTransform",
-    "AWS::IAM::Group",
-    "AWS::IAM::Policy",
-    "AWS::IAM::Role",
-    "AWS::IAM::User",
-    "AWS::KMS::Key",
-    "AWS::KafkaConnect::Connector",
-    "AWS::Kinesis::Stream",
-    "AWS::Lambda::Function",
-    "AWS::MSK::Cluster",
-    "AWS::NetworkFirewall::Firewall",
-    "AWS::NetworkFirewall::FirewallPolicy",
-    "AWS::NetworkFirewall::RuleGroup",
-    "AWS::OpenSearch::Domain",
-    "AWS::RDS::DBCluster",
-    "AWS::RDS::DBClusterSnapshot",
-    "AWS::RDS::DBInstance",
-    "AWS::RDS::DBProxy",
-    "AWS::RDS::DBSnapshot",
-    "AWS::RDS::EventSubscription",
-    "AWS::RDS::GlobalCluster",
-    "AWS::Redshift::Cluster",
-    "AWS::Redshift::ClusterSubnetGroup",
-    "AWS::Route53::HostedZone",
-    "AWS::S3::AccessPoint",
-    "AWS::S3::AccountPublicAccessBlock",
-    "AWS::S3::Bucket",
-    "AWS::S3::MultiRegionAccessPoint",
-    "AWS::S3Express::DirectoryBucket",
-    "AWS::SNS::Topic",
-    "AWS::SQS::Queue",
-    "AWS::SSM::AssociationCompliance",
-    "AWS::SSM::ManagedInstanceInventory",
-    "AWS::SSM::PatchCompliance",
-    "AWS::SageMaker::FeatureGroup",
-    "AWS::SageMaker::InferenceExperiment",
-    "AWS::SageMaker::Model",
-    "AWS::SageMaker::ModelExplainabilityJobDefinition",
-    "AWS::SageMaker::ModelQualityJobDefinition",
-    "AWS::SageMaker::MonitoringSchedule",
-    "AWS::SageMaker::NotebookInstance",
-    "AWS::SecretsManager::Secret",
-    "AWS::StepFunctions::StateMachine",
-    "AWS::Transfer::Connector",
-    "AWS::WAF::Rule",
-    "AWS::WAF::RuleGroup",
-    "AWS::WAF::WebACL",
-    "AWS::WAFRegional::Rule",
-    "AWS::WAFRegional::RuleGroup",
-    "AWS::WAFRegional::WebACL",
-    "AWS::WAFv2::RuleGroup",
-    "AWS::WAFv2::WebACL",
-  ]
-}
-
+# Continuous audit-account coverage for every supported type in Sydney.
 resource "aws_iam_service_linked_role" "audit_config" {
   provider         = aws.audit
   aws_service_name = "config.amazonaws.com"
@@ -122,7 +6,6 @@ resource "aws_iam_service_linked_role" "audit_config" {
 }
 
 resource "aws_s3_bucket" "audit_config" {
-  # checkov:skip=CKV_AWS_144:Single-region audit scope; cross-region replication is not permitted.
   provider = aws.audit
   bucket   = "${var.naming_prefix}-audit-config-${local.audit_account}"
 }
@@ -285,18 +168,22 @@ resource "aws_s3_bucket_policy" "audit_config" {
 }
 
 resource "aws_config_configuration_recorder" "audit" {
-  # checkov:skip=CKV2_AWS_48:Record the explicitly scoped CSPM standards resource types instead of all current and future resources; review the list when controls change.
   provider = aws.audit
   name     = "${var.naming_prefix}-audit-cspm"
   role_arn = aws_iam_service_linked_role.audit_config.arn
 
   recording_group {
-    all_supported = false
-    # The explicit list includes the four global IAM types in this Region.
-    include_global_resource_types = false
-    resource_types                = local.audit_config_resource_types
+    all_supported                 = true
+    include_global_resource_types = true
     recording_strategy {
-      use_only = "INCLUSION_BY_RESOURCE_TYPES"
+      use_only = "ALL_SUPPORTED_RESOURCE_TYPES"
+    }
+  }
+
+  lifecycle {
+    precondition {
+      condition     = var.control_rollout_approved == true
+      error_message = "This is a proposal. An approved change record and verified prerequisites are required before rollout."
     }
   }
 
@@ -316,7 +203,6 @@ resource "aws_config_delivery_channel" "audit" {
 }
 
 resource "aws_config_configuration_recorder_status" "audit" {
-  # checkov:skip=CKV2_AWS_45:The recorder is enabled but intentionally records only the approved CSPM resource types, not all supported resources.
   provider   = aws.audit
   name       = aws_config_configuration_recorder.audit.name
   is_enabled = true

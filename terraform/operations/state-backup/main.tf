@@ -27,18 +27,8 @@ locals {
   ]
 }
 
-resource "archive_file" "backup" {
-  type             = "zip"
-  output_file_mode = "0644"
-  output_path      = "${path.root}/.terraform/state-backup.zip"
-  source {
-    content  = file("${path.root}/../../../scripts/state_backup.py")
-    filename = "scripts/state_backup.py"
-  }
-}
 
 resource "aws_s3_bucket" "backup" {
-  # checkov:skip=CKV_AWS_144:Cross-region replication is unavailable for this single-region project.
   bucket = local.bucket_name
   lifecycle {
     prevent_destroy = true
@@ -128,20 +118,25 @@ resource "aws_lambda_function" "backup" {
     mode = "Active"
   }
 
-  # checkov:skip=CKV_AWS_117:Outbound HTTPS to HCP requires internet access; no private-network dependency or NAT gateway is used.
-  # checkov:skip=CKV_AWS_272:The reviewed repository source is packaged by Terraform; a signing pipeline is not available in this POC.
   # Serialize snapshots without paying for provisioned concurrency.
   reserved_concurrent_executions = 1
   function_name                  = local.name
   description                    = "Read HCP state and write encrypted snapshots; never modify HCP state"
-  filename                       = archive_file.backup.output_path
-  source_code_hash               = archive_file.backup.output_base64sha256
-  role                           = aws_iam_role.backup.arn
-  runtime                        = "python3.13"
-  handler                        = "scripts.state_backup.handler"
-  timeout                        = 540
-  memory_size                    = 256
-  kms_key_arn                    = aws_kms_key.backup.arn
+  code_signing_config_arn        = aws_lambda_code_signing_config.release.arn
+  s3_bucket                      = local.release_bucket
+  s3_key                         = var.release.key
+  s3_object_version              = var.release.version
+  source_code_hash               = var.release.sha256
+  vpc_config {
+    subnet_ids         = module.runtime.subnets
+    security_group_ids = [module.runtime.security_group]
+  }
+  role        = aws_iam_role.backup.arn
+  runtime     = "python3.13"
+  handler     = "scripts.state_backup.handler"
+  timeout     = 540
+  memory_size = 256
+  kms_key_arn = aws_kms_key.backup.arn
 
   dead_letter_config {
     target_arn = aws_sqs_queue.failures.arn
@@ -156,6 +151,14 @@ resource "aws_lambda_function" "backup" {
     }
   }
   lifecycle {
+    precondition {
+      condition     = var.control_rollout_approved == true
+      error_message = "This is a proposal. An approved change record and verified prerequisites are required before rollout."
+    }
+    postcondition {
+      condition     = self.code_sha256 == var.release.sha256
+      error_message = "The deployed signed ZIP digest differs from the approved release."
+    }
     precondition {
       condition = (
         data.aws_caller_identity.current.account_id == var.archive_account_id &&

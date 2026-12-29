@@ -1,11 +1,14 @@
 mock_provider "aws" {
+  mock_resource "aws_lambda_code_signing_config" {
+    defaults = { arn = "arn:aws:lambda:ap-southeast-2:333333333333:code-signing-config:csc-0123456789abcdef0" }
+  }
   override_during = plan
 
   mock_resource "aws_kms_key" {
     defaults = { arn = "arn:aws:kms:ap-southeast-2:333333333333:key/01234567-0123-0123-0123-012345678901" }
   }
   mock_resource "aws_lambda_function" {
-    defaults = { arn = "arn:aws:lambda:ap-southeast-2:333333333333:function:erritum-lz-daily-posture" }
+    defaults = { code_sha256 = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=", arn = "arn:aws:lambda:ap-southeast-2:333333333333:function:erritum-lz-daily-posture" }
   }
   mock_resource "aws_scheduler_schedule_group" {
     defaults = { arn = "arn:aws:scheduler:ap-southeast-2:333333333333:schedule-group/erritum-lz-daily-posture" }
@@ -16,7 +19,12 @@ mock_provider "aws" {
 }
 
 variables {
-  audit_account_id = "333333333333"
+  control_rollout_approved    = true
+  runtime_zone_ids            = ["apse2-az1", "apse2-az2"]
+  runtime_cidr                = "10.240.0.0/24"
+  trusted_profile_version_arn = "arn:aws:signer:ap-southeast-2:333333333333:/signing-profiles/erritum_posture/Abcd123456"
+  release                     = { key = "signed/posture/example.zip", version = "test-version", sha256 = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=" }
+  audit_account_id            = "333333333333"
   reader_roles = {
     management = "arn:aws:iam::111111111111:role/erritum-lz-daily-posture-management-reader"
     archive    = "arn:aws:iam::222222222222:role/erritum-lz-daily-posture-archive-reader"
@@ -134,4 +142,28 @@ run "schedule_can_run_before_missing_run_email_is_enabled" {
     condition     = aws_scheduler_schedule.daily.state == "ENABLED" && !aws_cloudwatch_metric_alarm.missing_report.actions_enabled
     error_message = "Require the first valid heartbeat before enabling missing-run emails."
   }
+}
+
+run "require_trusted_release_and_private_subnets" {
+  command = plan
+  assert {
+    condition     = one(aws_lambda_code_signing_config.release.policies).untrusted_artifact_on_deployment == "Enforce" && aws_lambda_function.checker.s3_object_version == "test-version" && length(module.runtime.subnets) == 2 && length(aws_lambda_function.checker.vpc_config) == 1
+    error_message = "Require an immutable signed ZIP and private VPC connectivity."
+  }
+}
+
+run "reject_unsigned_source" {
+  command = plan
+  variables {
+    release = { key = "unsigned/source.zip", version = "null", sha256 = "invalid" }
+  }
+  expect_failures = [var.release]
+}
+
+run "block_unapproved_rollout" {
+  command = plan
+  variables {
+    control_rollout_approved = false
+  }
+  expect_failures = [aws_lambda_function.checker]
 }
