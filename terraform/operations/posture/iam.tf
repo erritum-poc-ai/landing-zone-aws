@@ -113,6 +113,14 @@ resource "aws_iam_role_policy" "scheduler" {
     Statement = [
       {
         Effect   = "Allow"
+        Action   = "kms:Decrypt"
+        Resource = aws_kms_key.alerts.arn
+        Condition = { StringEquals = {
+          "kms:EncryptionContext:aws:scheduler:schedule:arn" = "arn:aws:scheduler:${local.region}:${local.account}:schedule/${local.name}/daily"
+        } }
+      },
+      {
+        Effect   = "Allow"
         Action   = "lambda:InvokeFunction"
         Resource = aws_lambda_function.checker.arn
       },

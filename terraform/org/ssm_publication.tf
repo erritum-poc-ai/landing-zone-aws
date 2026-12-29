@@ -38,11 +38,13 @@ locals {
 }
 
 resource "aws_ssm_parameter" "workload_repo_values" {
-  # checkov:skip=CKV2_AWS_34:Parameters store non-secret routing metadata (account ID, deploy role ARN, primary region, shared VPC ID) — never credentials.
   for_each = local.ssm_params
 
   name        = each.value.name
   description = each.value.desc
-  type        = "String"
-  value       = each.value.value
+  # Account-local AWS managed encryption for non-secret routing metadata.
+  type   = "SecureString"
+  tier   = "Standard"
+  key_id = "alias/aws/ssm"
+  value  = each.value.value
 }

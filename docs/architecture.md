@@ -92,7 +92,7 @@ The region-boundary file describes one approved Region. Account opt-in is a sepa
    - AWS Tag Policies enforce canonical casing and allowed values (`environment` in `dev|staging|prod|sandbox`, `managed-by=terraform`, `org=erritum-poc-ai`, `data-classification` in `public|internal|confidential|restricted`).
    - OPA (`.rego`, run in CI via `conftest` and/or HCP Terraform) and Sentinel (`.sentinel`, fits within HCP Free tier's 1 policy set / 5 policies cap) enforce **mandatory presence** of all 7 tags plus no public S3, no `0.0.0.0/0` SG ingress, allowed regions only, and no static IAM keys.
 3. **Identity (Zero IAM Users, Zero Static Keys):**
-   - Humans sign in via IAM Identity Center (built-in directory for POC, MFA required) using three least-privilege permission sets: `erritum-platform-admin` (4h session), `erritum-deployer` (2h session), `erritum-read-only` (8h session).
+   - Humans sign in via IAM Identity Center (built-in directory for POC, MFA required) using three least-privilege permission sets: `erritum-platform-admin` (legacy name, SecurityAudit only, 4h session), `erritum-deployer` (2h session), `erritum-read-only` (8h session).
    - Automation authenticates via HCP Terraform OIDC dynamic provider credentials (`app.terraform.io`, audience `aws.workload.identity`, `sub` pinned to exact `organization:project:workspace:run_phase`).
    - **Pre-apply validation requirement:** Every IAM policy in this repo MUST be validated with `aws accessanalyzer validate-policy` once the AWS management account is provisioned (not yet run during offline scaffolding).
 4. **Detective & Audit:**
@@ -163,3 +163,7 @@ Applying Google SRE Workbook practices (non-conflicting with AWS):
 | State backend | HCP Terraform (`cloud {}`) | S3 + DynamoDB per account | Removes per-repo backend bootstrapping and gives native OIDC + VCS runs; introduces HCP tier boundaries for teams/drift ([ADR 0002](decisions/0002-remote-state-and-hcp-workspaces.md)). |
 | Log Lock mode | S3 Object Lock **Governance** (365d) | S3 Object Lock **Compliance** (365d–7y) | Governance allows break-glass cleanup during POC tear-down with explicit permission while blocking accidental deletion; prod regulated workloads should upgrade to Compliance mode. |
 | Policy enforcement | Dual OPA + Sentinel (5 core policies) | Sentinel only | 5 policies fit HCP Free tier's 1-set/5-policy cap, while OPA (`conftest`) runs free in GitHub Actions PR CI regardless of HCP tier. |
+
+### Proposed CloudTrail delivery notifications
+
+The management account publishes delivery metadata to an SNS topic in the selected Region. Only the organization trail is granted service access to publish. The topic uses the management monitoring key with a separate SNS encryption context. It has no automatic subscriptions. Review message volume, cost, recipients and topic access before rollout. Verify the rendered bootstrap policy in Access Analyzer, validate key access and confirm CloudTrail delivery status before relying on notifications. No log contents should be sent to subscribers.

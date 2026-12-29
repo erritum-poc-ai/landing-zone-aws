@@ -5,7 +5,7 @@ Establishes the account-local foundation inside each newly vended application wo
 1. **HCP Terraform OIDC provider + scoped workspace IAM role(s)** via [`../workspace-iam-role`](../workspace-iam-role/) (split read-only `plan` and write `apply` roles required for `prod`).
 2. **Opt-in GitHub Actions OIDC provider + environment-pinned artifact-deploy role** (`token.actions.githubusercontent.com`, `sub` strictly pinned to `repo:<org>/<repo>:environment:<env>`) for keyless application artifact deploys (e.g. `s3 sync`, CloudFront invalidations, Lambda package updates).
 3. **S3 account-level Public Access Block** with all 4 flags set to `true`.
-4. **Account-local SSM Parameter Store entries** under `/<prefix>/repos/<repo>/<env>/*` so application workspaces read landing-zone metadata locally without any cross-account dependency on the Management Account.
+4. **Account-local Standard SecureString routing entries** under `/<prefix>/repos/<repo>/<env>/*` so application workspaces read landing-zone metadata locally without any cross-account dependency on the Management Account.
 
 ## Usage
 

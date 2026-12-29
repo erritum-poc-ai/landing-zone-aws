@@ -5,9 +5,8 @@
 # --policy-type RESOURCE_POLICY` before live apply.
 
 data "aws_iam_policy_document" "cloudtrail_kms" {
-  # checkov:skip=CKV_AWS_356:AWS KMS key policies are resource-based policies attached directly to the key and require Resource "*" per AWS KMS specification.
-  # checkov:skip=CKV_AWS_111:KMS key policy grants admin to log-archive root and scopes CloudTrail encryption with aws:SourceAccount and aws:SourceArn.
-  # checkov:skip=CKV_AWS_109:KMS key policy requires log-archive root administration to prevent an unmanageable CMK.
+  # KMS requires "*" for the attached key. Keep recovery and rotation
+  # administrative, with no data-plane grant to the account administrator.
   statement {
     sid    = "AllowLogArchiveAccountAdmin"
     effect = "Allow"
@@ -15,7 +14,24 @@ data "aws_iam_policy_document" "cloudtrail_kms" {
       type        = "AWS"
       identifiers = ["arn:aws:iam::${local.log_archive_account}:root"]
     }
-    actions   = ["kms:*"]
+    actions = [
+      "kms:DescribeKey", "kms:GetKeyPolicy", "kms:PutKeyPolicy", "kms:ListKeyPolicies",
+      "kms:EnableKey", "kms:DisableKey", "kms:UpdateKeyDescription",
+      "kms:EnableKeyRotation", "kms:DisableKeyRotation", "kms:GetKeyRotationStatus",
+      "kms:TagResource", "kms:UntagResource", "kms:ListResourceTags",
+      "kms:CreateAlias", "kms:UpdateAlias", "kms:DeleteAlias",
+      "kms:ScheduleKeyDeletion", "kms:CancelKeyDeletion"
+    ]
+    condition {
+      test     = "StringEquals"
+      variable = "aws:RequestedRegion"
+      values   = [var.primary_region]
+    }
+    condition {
+      test     = "ArnEquals"
+      variable = "aws:PrincipalArn"
+      values   = ["arn:aws:iam::${local.log_archive_account}:root", var.log_archive_execution_role_arn]
+    }
     resources = ["*"]
   }
 
@@ -46,7 +62,12 @@ data "aws_iam_policy_document" "cloudtrail_kms" {
   }
 
   statement {
-    sid    = "AllowAuditAccountDecryptLogs"
+    sid = "AllowAuditAccountDecryptLogs"
+    condition {
+      test     = "StringEquals"
+      variable = "kms:ViaService"
+      values   = ["s3.${var.primary_region}.amazonaws.com"]
+    }
     effect = "Allow"
     principals {
       type        = "AWS"
@@ -78,7 +99,6 @@ resource "aws_kms_alias" "cloudtrail" {
 
 resource "aws_s3_bucket" "log_archive" {
   # checkov:skip=CKV_AWS_144:Cross-region replication is intentionally disabled for POC frugality and single-region Australia residency baseline.
-  # checkov:skip=CKV2_AWS_62:S3 event notifications are deferred to Phase 2 alerting; tamper resistance is enforced by 365-day S3 Object Lock.
   provider = aws.log_archive
 
   bucket              = var.log_archive_bucket_name
@@ -247,7 +267,7 @@ resource "aws_s3_bucket_policy" "log_archive" {
 }
 
 resource "aws_cloudtrail" "org" {
-  # checkov:skip=CKV_AWS_252:CloudTrail SNS delivery notifications are deferred to Phase 2 for POC frugality.
+  sns_topic_name                = aws_sns_topic.trail_delivery.name
   name                          = local.org_trail_name
   s3_bucket_name                = aws_s3_bucket.log_archive.id
   is_organization_trail         = true
@@ -258,5 +278,42 @@ resource "aws_cloudtrail" "org" {
 
   cloud_watch_logs_group_arn = "${aws_cloudwatch_log_group.trail.arn}:*"
   cloud_watch_logs_role_arn  = aws_iam_role.trail_logs.arn
-  depends_on                 = [aws_s3_bucket_policy.log_archive, aws_iam_role_policy.trail_logs]
+  depends_on                 = [aws_s3_bucket_policy.log_archive, aws_iam_role_policy.trail_logs, aws_sns_topic_policy.trail_delivery]
+}
+
+resource "aws_s3_bucket_notification" "log_archive" {
+  provider    = aws.log_archive
+  bucket      = aws_s3_bucket.log_archive.id
+  eventbridge = true
+}
+
+# Subscribers require a separate review because messages contain log locations.
+resource "aws_sns_topic" "trail_delivery" {
+  name              = "${local.org_trail_name}-delivery"
+  kms_master_key_id = aws_kms_key.trail_logs.arn
+}
+
+resource "aws_sns_topic_policy" "trail_delivery" {
+  arn = aws_sns_topic.trail_delivery.arn
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid       = "OnlyAllowThisTrailToPublish"
+        Effect    = "Allow"
+        Principal = { Service = "cloudtrail.amazonaws.com" }
+        Action    = "sns:Publish"
+        Resource  = aws_sns_topic.trail_delivery.arn
+        Condition = { ArnEquals = { "aws:SourceArn" = local.org_trail_arn } }
+      },
+      {
+        Sid       = "RequireSecureTransport"
+        Effect    = "Deny"
+        Principal = "*"
+        Action    = "sns:Publish"
+        Resource  = aws_sns_topic.trail_delivery.arn
+        Condition = { Bool = { "aws:SecureTransport" = "false" } }
+      }
+    ]
+  })
 }

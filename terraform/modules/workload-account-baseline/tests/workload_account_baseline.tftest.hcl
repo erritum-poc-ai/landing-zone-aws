@@ -64,6 +64,11 @@ run "prod_baseline_with_github_oidc_publishes_local_ssm_and_blocks_public_s3" {
   }
 
   assert {
+    condition     = length(aws_ssm_parameter.workload_context) > 0 && alltrue([for p in aws_ssm_parameter.workload_context : p.type == "SecureString" && p.tier == "Standard" && p.key_id == "alias/aws/ssm"])
+    error_message = "Every published routing parameter must use standard-tier KMS encryption."
+  }
+
+  assert {
     condition     = aws_ssm_parameter.workload_context["account_id"].name == "/erritum/repos/abs-explorer/prod/account_id" && aws_ssm_parameter.workload_context["account_id"].value == "222222222222"
     error_message = "Account-local SSM parameter must publish the workload account ID under /erritum/repos/<repo>/<env>/account_id."
   }

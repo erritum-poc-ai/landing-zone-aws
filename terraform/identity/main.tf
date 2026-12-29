@@ -42,7 +42,7 @@ resource "aws_identitystore_group" "platform_admins" {
 
   identity_store_id = local.identity_store_id
   display_name      = "${var.naming_prefix}-platform-admins"
-  description       = "Platform administrators with audited administrative access across AWS accounts."
+  description       = "Platform security reviewers. Privileged operations require the separate recovery procedure."
 }
 
 resource "aws_identitystore_group" "deployers" {
@@ -76,18 +76,19 @@ resource "aws_ssoadmin_permission_set" "platform_admin" {
   count = var.enable_permission_sets ? 1 : 0
 
   name             = "${var.naming_prefix}-platform-admin"
-  description      = "Platform administrator access (4-hour session; MFA required)."
+  description      = "Security audit access only (4-hour session; MFA required)."
   instance_arn     = local.sso_instance_arn
   session_duration = "PT4H"
 }
 
+# Retain the existing permission set name and assignments to avoid replacing
+# the SSO role. Recovery access is independent of this standing permission set.
 resource "aws_ssoadmin_managed_policy_attachment" "platform_admin" {
-  # checkov:skip=CKV_AWS_274:Platform-admin IAM Identity Center permission set intentionally attaches AdministratorAccess behind mandatory MFA and 4h session cap.
   count = var.enable_permission_sets ? 1 : 0
 
   instance_arn       = local.sso_instance_arn
   permission_set_arn = aws_ssoadmin_permission_set.platform_admin[0].arn
-  managed_policy_arn = "arn:aws:iam::aws:policy/AdministratorAccess"
+  managed_policy_arn = "arn:aws:iam::aws:policy/SecurityAudit"
 }
 
 resource "aws_ssoadmin_permission_set" "deployer" {

@@ -51,6 +51,11 @@ run "safe_initial_configuration" {
   command = plan
 
   assert {
+    condition     = aws_lambda_function.backup.reserved_concurrent_executions == 1
+    error_message = "Only one backup may execute at a time."
+  }
+
+  assert {
     condition     = one(aws_lambda_function.backup.tracing_config).mode == "Active"
     error_message = "The scheduled function must publish active traces."
   }

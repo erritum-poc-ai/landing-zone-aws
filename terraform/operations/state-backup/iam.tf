@@ -129,6 +129,14 @@ resource "aws_iam_role_policy" "scheduler" {
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [
+      {
+        Effect   = "Allow"
+        Action   = "kms:Decrypt"
+        Resource = aws_kms_key.backup.arn
+        Condition = { StringEquals = {
+          "kms:EncryptionContext:aws:scheduler:schedule:arn" = "arn:aws:scheduler:${var.primary_region}:${var.archive_account_id}:schedule/${local.name}/daily"
+        } }
+      },
       { Effect = "Allow", Action = "lambda:InvokeFunction", Resource = aws_lambda_function.backup.arn },
       { Effect = "Allow", Action = "sqs:SendMessage", Resource = aws_sqs_queue.failures.arn }
     ]
